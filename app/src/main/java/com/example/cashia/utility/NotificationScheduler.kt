@@ -2,6 +2,7 @@ package com.example.cashia.utility
 
 import android.content.Context
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.cashia.models.DailyDigestWorker
@@ -20,6 +21,11 @@ import java.util.concurrent.TimeUnit
  * after doze deferrals, so it isn't used here.)
  */
 object NotificationScheduler {
+
+    private const val MIN_DELAY_MS = 1_000L
+
+    fun isDailyChainNeeded() =
+        PesaTimeConfiguration.isDailyDigestEnabled || PesaTimeConfiguration.isLowBalanceAlertEnabled
 
     fun scheduleAll(context: Context) {
         if (PesaTimeConfiguration.isDailyDigestEnabled) scheduleDailyDigest(
@@ -49,34 +55,25 @@ object NotificationScheduler {
         fromWorker: Boolean = false,
         keepExisting: Boolean = false
     ) {
-        if (!PesaTimeConfiguration.isDailyDigestEnabled) return
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            DailyDigestWorker.WORK_NAME,
-            policy(fromWorker, keepExisting),
-            OneTimeWorkRequestBuilder<DailyDigestWorker>()
-                .setInitialDelay(
-                    minutesUntil(
-                        PesaTimeConfiguration.reminderHour,
-                        PesaTimeConfiguration.reminderMinute
-                    ),
-                    TimeUnit.MINUTES
-                )
-                .build()
+        if (!isDailyChainNeeded()) return
+        enqueue<DailyDigestWorker>(
+            context, DailyDigestWorker.WORK_NAME, NotificationStream.DAILY,
+            millisUntil(PesaTimeConfiguration.reminderHour, PesaTimeConfiguration.reminderMinute),
+            fromWorker, keepExisting
         )
     }
 
+    /** Upcoming reminders run one hour before the digest so they land first. */
+    fun upcomingReminderHour(digestHour: Int) = (digestHour - 1).coerceAtLeast(0)
     fun scheduleMonthly(
         context: Context,
         fromWorker: Boolean = false,
         keepExisting: Boolean = false
     ) {
         if (!PesaTimeConfiguration.isMonthlySummaryEnabled) return
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            MonthlySummaryWorker.WORK_NAME,
-            policy(fromWorker, keepExisting),
-            OneTimeWorkRequestBuilder<MonthlySummaryWorker>()
-                .setInitialDelay(minutesUntilFirstOfNextMonth(), TimeUnit.MINUTES)
-                .build()
+        enqueue<MonthlySummaryWorker>(
+            context, MonthlySummaryWorker.WORK_NAME, NotificationStream.MONTHLY,
+            millisUntilFirstOfNextMonth(), fromWorker, keepExisting
         )
     }
 
@@ -87,32 +84,23 @@ object NotificationScheduler {
     ) {
         if (!PesaTimeConfiguration.isUpcomingReminderEnabled) return
         // Run 1 hour before the main digest so reminders land first
-        val h = (PesaTimeConfiguration.reminderHour - 1).coerceAtLeast(0)
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            UpcomingReminderWorker.WORK_NAME,
-            policy(fromWorker, keepExisting),
-            OneTimeWorkRequestBuilder<UpcomingReminderWorker>()
-                .setInitialDelay(
-                    minutesUntil(h, PesaTimeConfiguration.reminderMinute),
-                    TimeUnit.MINUTES
-                )
-                .build()
+        val h = upcomingReminderHour(PesaTimeConfiguration.reminderHour)
+        enqueue<UpcomingReminderWorker>(
+            context, UpcomingReminderWorker.WORK_NAME, NotificationStream.UPCOMING,
+            millisUntil(h, PesaTimeConfiguration.reminderMinute), fromWorker, keepExisting
         )
     }
 
-    /** Weekly check; nags only while no monthly target is configured (see the worker). */
+    /** Weekly check at the user's reminder time; nags only while no target is set (see the worker). */
     fun scheduleMonthlyTargetReminder(
         context: Context,
         fromWorker: Boolean = false,
         keepExisting: Boolean = false
     ) {
         if (!PesaTimeConfiguration.isMonthlyTargetReminderEnabled) return
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            MonthlyTargetReminderWorker.WORK_NAME,
-            policy(fromWorker, keepExisting),
-            OneTimeWorkRequestBuilder<MonthlyTargetReminderWorker>()
-                .setInitialDelay(TimeUnit.DAYS.toMinutes(7), TimeUnit.MINUTES)
-                .build()
+        enqueue<MonthlyTargetReminderWorker>(
+            context, MonthlyTargetReminderWorker.WORK_NAME, NotificationStream.TARGET,
+            millisUntilNextWeekAtReminderTime(), fromWorker, keepExisting
         )
     }
 
@@ -122,30 +110,57 @@ object NotificationScheduler {
         else -> ExistingWorkPolicy.REPLACE
     }
 
-//    fun cancelAll(context: Context) {
-//        val wm = WorkManager.getInstance(context)
-//        listOf(
-//            DailyDigestWorker.WORK_NAME,
-//            MonthlySummaryWorker.WORK_NAME,
-//            UpcomingReminderWorker.WORK_NAME,
-//            MonthlyTargetReminderWorker.WORK_NAME,
-//        ).forEach { wm.cancelUniqueWork(it) }
-//    }
+    private inline fun <reified W : ListenableWorker> enqueue(
+        context: Context,
+        workName: String,
+        stream: NotificationStream,
+        delayMs: Long,
+        fromWorker: Boolean,
+        keepExisting: Boolean,
+    ) {
+        val policy = policy(fromWorker, keepExisting)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            workName,
+            policy,
+            OneTimeWorkRequestBuilder<W>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .build()
+        )
+        // With KEEP the existing request wins, so don't overwrite its recorded time
+        // unless nothing valid is recorded.
+        val now = System.currentTimeMillis()
+        if (policy != ExistingWorkPolicy.KEEP ||
+            NotificationRuntimeStore.getStatus(context, stream).nextRunAt <= now
+        ) {
+            NotificationRuntimeStore.recordNextRun(context, stream, now + delayMs)
+        }
+    }
 
     // ── Scheduling helpers ─────────────────────────────────────────────────
-
-    /** Minutes from now until the clock next hits hour:minute (min 1). */
-    private fun minutesUntil(hour: Int, minute: Int): Long {
+    /** Millis from now until the clock next hits hour:minute. */
+    private fun millisUntil(hour: Int, minute: Int): Long {
         val now = LocalDateTime.now()
         var target = now.toLocalDate()
             .atTime(LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59)))
-        if (!target.isAfter(now)) target = target.plusDays(1)
-        return Duration.between(now, target).toMinutes().coerceAtLeast(1)
+        // 5s guard: if the worker ever runs marginally early, don't re-target the same minute.
+        if (!target.isAfter(now.plusSeconds(5))) target = target.plusDays(1)
+        return Duration.between(now, target).toMillis().coerceAtLeast(MIN_DELAY_MS)
     }
 
-    private fun minutesUntilFirstOfNextMonth(): Long {
+    private fun millisUntilFirstOfNextMonth(): Long {
         val now = LocalDateTime.now()
         val target = LocalDate.now().withDayOfMonth(1).plusMonths(1).atTime(9, 0)
-        return Duration.between(now, target).toMinutes().coerceAtLeast(1)
+        return Duration.between(now, target).toMillis().coerceAtLeast(MIN_DELAY_MS)
+    }
+
+    private fun millisUntilNextWeekAtReminderTime(): Long {
+        val now = LocalDateTime.now()
+        val target = now.toLocalDate().plusDays(7).atTime(
+            LocalTime.of(
+                PesaTimeConfiguration.reminderHour.coerceIn(0, 23),
+                PesaTimeConfiguration.reminderMinute.coerceIn(0, 59)
+            )
+        )
+        return Duration.between(now, target).toMillis().coerceAtLeast(MIN_DELAY_MS)
     }
 }

@@ -1,13 +1,12 @@
 package com.example.cashia
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.content.Intent
 import android.util.Log
 import android.widget.Toast
-import com.example.cashia.utility.validatedNotificationRoute
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
@@ -16,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -25,9 +25,9 @@ import com.example.cashia.utility.BiometricAuthenticator
 import com.example.cashia.utility.NotificationHelper
 import com.example.cashia.utility.NotificationScheduler
 import com.example.cashia.utility.PesaTimeConfiguration
+import com.example.cashia.utility.validatedNotificationRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import androidx.core.content.edit
 
 class MainActivity : FragmentActivity() {
     private val permissionRequestCode = 100
@@ -88,7 +88,11 @@ class MainActivity : FragmentActivity() {
         val route = validatedNotificationRoute(raw)
         if (route == null) {
             Log.w("MainActivity", "Rejected invalid notification destination")
-            Toast.makeText(this, "This notification destination is not available.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "This notification destination is not available.",
+                Toast.LENGTH_LONG
+            ).show()
         } else pendingRoute.value = route
     }
 
@@ -131,8 +135,8 @@ class MainActivity : FragmentActivity() {
                         result == PackageManager.PERMISSION_GRANTED
             }
             if (notifGranted) {
-                // Re-schedule now that we have permission
                 NotificationScheduler.scheduleAll(this)
+                fireWelcomeNotificationIfFirstRun()
             }
         }
     }
@@ -148,10 +152,7 @@ class MainActivity : FragmentActivity() {
     // Add this private function to MainActivity
     private fun fireWelcomeNotificationIfFirstRun() {
         val prefs = getSharedPreferences("cashia_prefs", MODE_PRIVATE)
-        val isFirstRun = prefs.getBoolean("first_run_notif", true)
-        if (!isFirstRun) return
-
-        prefs.edit { putBoolean("first_run_notif", false) }
+        if (!prefs.getBoolean("first_run_notif", true)) return
 
         // Fire immediately on a background thread — confirms the whole pipeline works
         lifecycleScope.launch(Dispatchers.IO) {
@@ -159,7 +160,7 @@ class MainActivity : FragmentActivity() {
             val balance = db.transactionDao().getLatestHeadlineOnce()?.balance
             val count = db.transactionDao().getTransactionCountOnce()
 
-            NotificationHelper.post(
+            val posted = NotificationHelper.post(
                 context = this@MainActivity,
                 id = 9999,
                 channelId = NotificationHelper.CH_DAILY,
@@ -170,6 +171,7 @@ class MainActivity : FragmentActivity() {
                     append("📋 $count transactions synced")
                 }
             )
+            if (posted) prefs.edit { putBoolean("first_run_notif", false) }
         }
     }
 }

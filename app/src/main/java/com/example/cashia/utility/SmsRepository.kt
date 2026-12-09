@@ -9,8 +9,8 @@ import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.models.SyncState
 import com.example.cashia.models.UnmatchedSms
 import com.example.cashia.models.guessCategory
-import com.example.cashia.widget.WidgetUpdateManager
 import com.example.cashia.utility.SmsRepository.fetchMpesaMessages
+import com.example.cashia.widget.WidgetUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

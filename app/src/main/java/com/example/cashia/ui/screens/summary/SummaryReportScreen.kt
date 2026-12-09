@@ -79,7 +79,10 @@ fun SummaryReportScreen(
         item(key = "totals") { TotalsCard(state) }
         if (state.transactions.any { it.type == "expense" && it.transactionCost == null }) {
             item(key = "unknown_fees") {
-                Text("Totals exclude unknown fees and may understate spending.", color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "Totals exclude unknown fees and may understate spending.",
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
 
@@ -100,7 +103,7 @@ fun SummaryReportScreen(
                 Text(
                     text = "🌿 No M-Pesa activity in this period",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -166,7 +169,7 @@ private fun TotalsCard(state: SummaryReportUiState) {
             Text(
                 text = "Net",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = "${if (state.net >= 0) "+" else "−"}${
@@ -180,7 +183,7 @@ private fun TotalsCard(state: SummaryReportUiState) {
                 text = "${state.txCount} transaction${if (state.txCount == 1) "" else "s"}" +
                         " · ${PesaTimeConfiguration.formatCurrency(state.transactionCost)} in known fees",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Row(
@@ -216,7 +219,7 @@ private fun AmountColumn(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = PesaTimeConfiguration.formatCurrency(amount),
@@ -363,7 +366,7 @@ private fun TopMerchantsCard(state: SummaryReportUiState) {
                         Text(
                             text = "${merchant.count} payment${if (merchant.count == 1) "" else "s"}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
@@ -378,7 +381,7 @@ private fun TopMerchantsCard(state: SummaryReportUiState) {
                 Text(
                     text = "🔝 Biggest: ${tx.recipient} (${PesaTimeConfiguration.formatCurrency(tx.amount)})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

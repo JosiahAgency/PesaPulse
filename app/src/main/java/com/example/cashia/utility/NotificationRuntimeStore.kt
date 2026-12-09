@@ -6,7 +6,8 @@ import androidx.core.content.edit
 enum class NotificationStream(val key: String) {
     DAILY("daily"),
     MONTHLY("monthly"),
-    UPCOMING("upcoming")
+    UPCOMING("upcoming"),
+    TARGET("target")
 }
 
 data class NotificationStreamStatus(
@@ -19,6 +20,8 @@ data class NotificationStreamStatus(
 
 object NotificationRuntimeStore {
     private const val PREFS = "notification_runtime"
+
+    private const val ITEM_PREFIX = "item_"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -53,5 +56,22 @@ object NotificationRuntimeStore {
             lastErrorMessage = p.getString(key(stream, "last_error_message"), null),
             nextRunAt = p.getLong(key(stream, "next_run"), 0L),
         )
+    }
+
+    /** Epoch day this item was last alerted for, or -1 if never. */
+    fun getItemNotifiedDay(context: Context, key: String): Long =
+        prefs(context).getLong(ITEM_PREFIX + key, -1L)
+
+    fun setItemNotifiedDay(context: Context, key: String, epochDay: Long) {
+        prefs(context).edit { putLong(ITEM_PREFIX + key, epochDay) }
+    }
+
+    /** Drops tracking for items that are no longer pending (paid, cancelled, edited). */
+    fun pruneItems(context: Context, activeKeys: Set<String>) {
+        val p = prefs(context)
+        val stale = p.all.keys.filter {
+            it.startsWith(ITEM_PREFIX) && it.removePrefix(ITEM_PREFIX) !in activeKeys
+        }
+        if (stale.isNotEmpty()) p.edit { stale.forEach { remove(it) } }
     }
 }

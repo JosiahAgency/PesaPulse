@@ -1,6 +1,8 @@
 package com.example.cashia.ui.screens.analytics
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -43,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
 
@@ -75,15 +76,7 @@ fun TopMerchantsCard(
     if (merchants.isEmpty()) return
 
     val maxAmount = merchants.first().total
-    val animated = remember { Animatable(0f) }
     var expanded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            animated.snapTo(0f)
-            animated.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-        }
-    }
 
     GlassySurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -101,7 +94,7 @@ fun TopMerchantsCard(
             ) {
                 Column {
                     SectionLabel(if (type == TransactionType.INCOME) "TOP INCOME SOURCES" else "TOP MERCHANTS")
-                    Subtitles("Ranked by total amount")
+                    AnalyticsSubtitle("Ranked by total amount")
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -119,8 +112,8 @@ fun TopMerchantsCard(
             }
             AnimatedVisibility(
                 visible = !expanded,
-                enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(180))
+                enter = EnterTransition.None,
+                exit = ExitTransition.None
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
@@ -155,12 +148,6 @@ private fun MerchantRow(
     barFraction: Float,
     accentColor: Color,
 ) {
-    // Animate bar width on first draw
-    val animated = remember { Animatable(0f) }
-    LaunchedEffect(barFraction) {
-        animated.animateTo(barFraction, tween(500, easing = FastOutSlowInEasing))
-    }
-
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -186,14 +173,14 @@ private fun MerchantRow(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Subtitles(
+                AnalyticsSubtitle(
                     merchant.name, color = MaterialTheme.colorScheme
                         .onSurface
                 )
                 Text(
                     "${merchant.count} Transaction${if (merchant.count != 1) "s" else ""}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -214,7 +201,7 @@ private fun MerchantRow(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animated.value)
+                    .fillMaxWidth(barFraction)
                     .height(4.dp)
                     .clip(CircleShape)
                     .background(accentColor.copy(alpha = 0.6f))

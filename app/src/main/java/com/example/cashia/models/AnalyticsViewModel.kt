@@ -20,24 +20,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
-
-data class AnalyticsUiState(
-    val selectedType: TransactionType = TransactionType.EXPENSE,
-    val selectedScope: TimeScope = TimeScope.MONTH,
-    val startDate: LocalDate = LocalDate.now().withDayOfMonth(1),
-    val endDate: LocalDate = LocalDate.now(),
-    val periodLabel: String = "",
-    val startTs: Long = 0L,
-    val endTs: Long = 0L,
-    val filteredTransactions: List<MpesaTransactions> = emptyList()
-)
 
 data class BudgetProgress(
     val budget: MonthlyBudget,
@@ -51,21 +37,31 @@ class AnalyticsViewModel(
     private val dao: TransactionDao
 ) : ViewModel() {
 
-    private val _selectedType = MutableStateFlow(TransactionType.EXPENSE)
-    private val _selectedScope = MutableStateFlow(TimeScope.MONTH)
-    private val _startDate = MutableStateFlow(LocalDate.now().withDayOfMonth(1))
-    private val _endDate = MutableStateFlow(LocalDate.now())
-    /**
-     * Budget headline for the anchored month. Only four scalars are needed, so they are
-     * summed in SQL rather than hydrating every row of the month — this ran as a third
-     * full-row load over a window the other two flows below already cover.
-     */
-    val monthlyBudget =
-        combine(_startDate, PesaTimeConfiguration.changes) { date, _ -> YearMonth.from(date) }
+    private val _type = MutableStateFlow(TransactionType.EXPENSE)
+    private val _period = MutableStateFlow(
+        PeriodSelection.around(
+            TimeScope.MONTH, LocalDate.now(), PesaTimeConfiguration.firstDayOfWeek
+        )
+    )
+
+    private fun stateOf(type: TransactionType, period: PeriodSelection) = AnalyticsUiState(
+        selectedType = type,
+        period = period,
+        canGoForward = period.end.isBefore(LocalDate.now())
+    )
+
+    val uiState: StateFlow<AnalyticsUiState> = combine(_type, _period, ::stateOf)
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000),
+            stateOf(_type.value, _period.value)
+        )
+
+    /** Month budget headline; only shown by the UI in month view. */
+    val monthlyBudget: StateFlow<BudgetProgress?> =
+        combine(_period, PesaTimeConfiguration.changes) { p, _ -> YearMonth.from(p.start) }
             .flatMapLatest { month ->
                 dao.getRangeSpendFlow(
-                    month.atDay(1).toString(),
-                    month.atEndOfMonth().toString()
+                    month.atDay(1).toString(), month.atEndOfMonth().toString()
                 ).map { row ->
                     BudgetProgress(
                         PesaTimeConfiguration.getMonthlyBudget(month),
@@ -74,37 +70,50 @@ class AnalyticsViewModel(
                         row.unknownFeeCount
                     )
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /**
-     * Bounded to the selected period (both transaction types) instead of the full table —
-     * serves the cards that filter by date range only, not by type: TypeSelectorCard,
-     * CashFlowTrendChart, BurnRateCard.
-     */
-    val periodTransactions: StateFlow<List<MpesaTransactions>> = combine(
-        _startDate,
-        _endDate
-    ) { start, end -> start to end }
-        .flatMapLatest { (start, end) ->
-            dao.getTransactionsInRange(
-                start.toString(),
-                end.toString()
+    /** Income, spending and the comparable previous window, summed in SQL. */
+    val summary: StateFlow<PeriodSummary?> = _period
+        .flatMapLatest { p ->
+            val (prevStart, prevEnd) = p.comparisonRange(LocalDate.now())
+            combine(
+                dao.getRangeSpendFlow(p.start.toString(), p.end.toString()),
+                dao.getRangeSpendFlow(prevStart.toString(), prevEnd.toString())
+            ) { cur, prev ->
+                PeriodSummary(
+                    period = p,
+                    income = cur.earned,
+                    spent = cur.spent,
+                    unknownFeeCount = cur.unknownFeeCount,
+                    prevIncome = prev.earned,
+                    prevSpent = prev.spent
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The period travels with its rows, so a range change never pairs new dates with old data. */
+    private val rows = _period.flatMapLatest { p ->
+        dao.getTransactionsInRange(p.start.toString(), p.end.toString()).map { p to it }
+    }
+
+    /** Trend bars + category breakdown. `null` until the first result. */
+    val content: StateFlow<AnalyticsContent?> = combine(rows, _type) { (period, txs), type ->
+        buildContent(period, txs, type)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val weekdayPattern: StateFlow<List<WeekdayPattern>> = combine(_type, _period) { t, p -> t to p }
+        .flatMapLatest { (type, p) ->
+            dao.getWeekdaySpendPattern(
+                type.name.lowercase(), p.start.toString(), p.end.toString()
             )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /**
-     * Weekday spend/income pattern computed in SQL (see [TransactionDao.getWeekdaySpendPattern])
-     * instead of scanning the full transaction table client-side. SQLite's `strftime('%w')` is
-     * 0=Sunday..6=Saturday, which does not line up 1:1 with [DayOfWeek] (MONDAY=1..SUNDAY=7), so
-     * the mapping below translates explicitly rather than casting.
-     */
-    val weekdayPatternFlow: StateFlow<List<WeekdayPattern>> = _selectedType
-        .flatMapLatest { type -> dao.getWeekdaySpendPattern(type.name.lowercase()) }
         .map { rows ->
             val byDow = rows.associateBy { it.dow }
             DayOfWeek.entries.map { dow ->
-                val row = byDow[dow.value % 7] // MONDAY(1)->1 ... SATURDAY(6)->6, SUNDAY(7)->0
+                val row = byDow[dow.value % 7] // SQLite %w: 0 = Sunday
                 WeekdayPattern(
                     day = dow,
                     avgAmount = if (row == null || row.activeDays == 0) 0.0
@@ -116,151 +125,153 @@ class AnalyticsViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /**
-     * Recurring-merchant detection computed in SQL (see [TransactionDao.getRecurringMerchants])
-     * instead of grouping the full transaction table client-side.
-     */
-    val recurringMerchantsFlow: StateFlow<List<RecurringMerchant>> = _selectedType
-        .flatMapLatest { type ->
-            dao.getRecurringMerchants(
-                type.name.lowercase(),
-                minMonths = 2,
-                limit = 8
-            )
-        }
-        .map { rows ->
-            rows.map { row ->
-                RecurringMerchant(
-                    recipient = row.recipient.trim(),
-                    avgAmount = row.totalAmount / row.occurrences,
-                    occurrences = row.occurrences,
-                    lastDate = LocalDate.parse(row.lastDate),
-                    totalAmount = row.totalAmount
+    val recurringMerchants: StateFlow<List<RecurringMerchant>> =
+        combine(_type, _period) { t, p -> t to p }
+            .flatMapLatest { (type, p) ->
+                dao.getRecurringMerchants(
+                    type.name.lowercase(), p.start.toString(), p.end.toString(),
+                    minMonths = 2, limit = 8
                 )
             }
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    // Type + time-range filtering runs in SQL: only the matching rows are loaded,
-    // and Room re-emits automatically whenever the table changes.
-    val uiState: StateFlow<AnalyticsUiState> = combine(
-        _selectedType,
-        _selectedScope,
-        _startDate,
-        _endDate
-    ) { type, scope, start, end ->
-        AnalyticsUiState(
-            selectedType = type,
-            selectedScope = scope,
-            startDate = start,
-            endDate = end,
-            periodLabel = periodLabel(scope, start, end),
-            startTs = start.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-            endTs = end.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant()
-                .toEpochMilli(),
-        )
-    }
-        .combine(periodTransactions) { base, rows ->
-            // `periodTransactions` already holds exactly this window: `timestamp` is derived
-            // from the same `date` string (see convertToTimestamp), and startTs/endTs span
-            // those whole days. Narrowing by type in memory therefore yields the same rows
-            // the dedicated type+range query returned, without a second load of the period.
-            val type = base.selectedType.name.lowercase()
-            base.copy(filteredTransactions = rows.filter { it.type == type })
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUiState())
-
-    /**
-     * This-month-vs-last-month comparison for the cash flow trend card's flip side.
-     * Anchored on the real "today" (via [PesaTimeConfiguration.changes]) rather than the
-     * selected period/scope, so flipping the card always compares the two most recent
-     * calendar months regardless of what date range is picked above it.
-     */
-    val monthComparisonTransactions: StateFlow<List<MpesaTransactions>> =
-        PesaTimeConfiguration.changes
-            .map { YearMonth.now() }
-            .flatMapLatest { currentMonth ->
-                val lastMonth = currentMonth.minusMonths(1)
-                dao.getTransactionsInRange(
-                    lastMonth.atDay(1).toString(),
-                    currentMonth.atEndOfMonth().toString()
-                )
+            .map { rows ->
+                rows.map { row ->
+                    RecurringMerchant(
+                        recipient = row.recipient.trim(),
+                        avgAmount = row.totalAmount / row.occurrences,
+                        occurrences = row.occurrences,
+                        lastDate = LocalDate.parse(row.lastDate),
+                        totalAmount = row.totalAmount
+                    )
+                }
             }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private fun periodLabel(scope: TimeScope, start: LocalDate, end: LocalDate): String =
-        when (scope) {
-            TimeScope.DAY -> LocalDate.now()
-                .format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy"))
+    // ── Content building (pure, runs on Dispatchers.Default) ──────────────────
 
-            TimeScope.WEEK -> "${start.format(DateTimeFormatter.ofPattern("dd MMM"))} – ${
-                end.format(
-                    DateTimeFormatter.ofPattern("dd MMM yyyy")
+    private fun buildContent(
+        period: PeriodSelection,
+        txs: List<MpesaTransactions>,
+        type: TransactionType,
+    ): AnalyticsContent {
+        val today = LocalDate.now()
+        val typeKey = type.name.lowercase()
+        fun amountOf(tx: MpesaTransactions): Double =
+            if (tx.type == "expense") tx.amount + tx.knownFees else tx.amount
+
+        // A reversed expense is cancelled out, so it isn't counted.
+        val counted = txs.filter { !(it.type == "expense" && it.reversedTxId != null) }
+
+        // Trend buckets: days, or months once the range is long.
+        val monthly = period.dayCount > MONTHLY_BUCKET_MIN_DAYS
+        val income = HashMap<LocalDate, Double>()
+        val expense = HashMap<LocalDate, Double>()
+        for (tx in counted) {
+            val d = runCatching { LocalDate.parse(tx.date) }.getOrNull() ?: continue
+            val key = if (monthly) d.withDayOfMonth(1) else d
+            when (tx.type) {
+                "income" -> income.merge(key, tx.amount) { a, b -> a + b }
+                "expense" -> expense.merge(key, tx.amount + tx.knownFees) { a, b -> a + b }
+            }
+        }
+        val starts: List<LocalDate> =
+            if (monthly) generateSequence(YearMonth.from(period.start)) { it.plusMonths(1) }
+                .takeWhile { !it.isAfter(YearMonth.from(period.end)) }
+                .map { it.atDay(1) }.toList()
+            else generateSequence(period.start) { it.plusDays(1) }
+                .takeWhile { !it.isAfter(period.end) }.toList()
+        val buckets = starts.map {
+            TrendBucket(it, income[it] ?: 0.0, expense[it] ?: 0.0, isFuture = it.isAfter(today))
+        }
+        val elapsed = buckets.filter { !it.isFuture }
+        val average =
+            if (elapsed.isEmpty()) 0.0 else elapsed.sumOf { it.valueFor(type) } / elapsed.size
+
+        // Categories: top N, everything else merged into one bucket.
+        val typed = counted.filter { it.type == typeKey }
+        val total = typed.sumOf { amountOf(it) }
+        val groups = typed.groupBy { it.category }
+            .map { (id, list) ->
+                CategoryTotal(
+                    id = id,
+                    amount = list.sumOf { amountOf(it) },
+                    share = 0f,
+                    count = list.size,
+                    transactions = list.sortedByDescending { it.timestamp }
                 )
-            }"
-
-            TimeScope.MONTH -> LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-            TimeScope.CUSTOM -> "${start.format(DateTimeFormatter.ofPattern("dd MMM"))} – ${
-                end.format(
-                    DateTimeFormatter.ofPattern("dd MMM yyyy")
+            }
+            .sortedByDescending { it.amount }
+        val limited =
+            if (groups.size <= TOP_CATEGORIES + 1) groups
+            else groups.take(TOP_CATEGORIES) + groups.drop(TOP_CATEGORIES).let { rest ->
+                CategoryTotal(
+                    id = CategoryTotal.REST_ID,
+                    amount = rest.sumOf { it.amount },
+                    share = 0f,
+                    count = rest.sumOf { it.count },
+                    transactions = rest.flatMap { it.transactions }
+                        .sortedByDescending { it.timestamp }
                 )
-            }"
-
-            else -> ""
+            }
+        val categories = limited.map {
+            it.copy(share = if (total > 0.0) (it.amount / total).toFloat() else 0f)
         }
 
-    // ── Actions ──────────────────────────────────────────────────────────────
+        return AnalyticsContent(
+            period = period,
+            type = type,
+            transactions = txs,
+            typeTransactions = typed,
+            buckets = buckets,
+            monthlyBuckets = monthly,
+            typeTotal = total,
+            bucketAverage = average,
+            categories = categories
+        )
+    }
+
+    // ── Actions ───────────────────────────────────────────────────────────────
 
     fun setType(type: TransactionType) {
-        _selectedType.value = type
+        _type.value = type
     }
 
-    fun setScope(scope: TimeScope) {
-        _selectedScope.value = scope
-        if (scope != TimeScope.CUSTOM) {
-            val today = LocalDate.now()
-            val (newStart, newEnd) = when (scope) {
-                TimeScope.DAY -> today to today
-                TimeScope.WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) to
-                        today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-
-                TimeScope.MONTH -> today.withDayOfMonth(1) to
-                        today.with(TemporalAdjusters.lastDayOfMonth())
-
-                else -> _startDate.value to _endDate.value
-            }
-            _startDate.value = newStart
-            _endDate.value = newEnd
-        }
+    fun setScope(scope: TimeScope) = _period.update { current ->
+        if (scope == current.scope) return@update current
+        if (scope == TimeScope.CUSTOM) return@update current.copy(scope = scope)
+        // Keep the user's place: re-scope around today if they're on the current period,
+        // otherwise around the start of what they were looking at.
+        val today = LocalDate.now()
+        val anchor = if (current.contains(today)) today else current.start
+        PeriodSelection.around(scope, anchor, PesaTimeConfiguration.firstDayOfWeek)
     }
 
-//    fun refreshCurrentScopeRange() {
-//        val scope = _selectedScope.value
-//        if (scope != TimeScope.CUSTOM) setScope(scope)
-//    }
-
-    fun setCustomStartDate(date: LocalDate) {
-        _startDate.value = date
-        _selectedScope.value = TimeScope.CUSTOM
+    fun shiftPeriod(direction: Int) = _period.update { current ->
+        val next = current.shifted(direction)
+        if (direction > 0 && next.start.isAfter(LocalDate.now())) current else next
     }
 
-    fun setCustomEndDate(date: LocalDate) {
-        _endDate.value = date
-        _selectedScope.value = TimeScope.CUSTOM
+    fun jumpToCurrent() = _period.update {
+        PeriodSelection.around(it.scope, LocalDate.now(), PesaTimeConfiguration.firstDayOfWeek)
     }
 
-    // ── Factory ──────────────────────────────────────────────────────────────
+    fun setCustomStartDate(date: LocalDate) = _period.update {
+        PeriodSelection(TimeScope.CUSTOM, date, maxOf(date, it.end))
+    }
+
+    fun setCustomEndDate(date: LocalDate) = _period.update {
+        PeriodSelection(TimeScope.CUSTOM, minOf(it.start, date), date)
+    }
 
     companion object {
-        fun provideFactory(
-            dao: TransactionDao
-        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return AnalyticsViewModel(dao) as T
+        private const val MONTHLY_BUCKET_MIN_DAYS = 93L
+        private const val TOP_CATEGORIES = 6
+
+        fun provideFactory(dao: TransactionDao): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    AnalyticsViewModel(dao) as T
             }
-        }
     }
 }

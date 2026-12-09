@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
 import java.time.LocalDate
@@ -156,7 +155,7 @@ fun SmallMetricCard(
                     }
                 }
                 Column {
-                    Subtitles(title)
+                    AnalyticsSubtitle(title)
                     Text(
                         text = formatCompactAmount(amount),
                         style = MaterialTheme.typography.titleMedium,

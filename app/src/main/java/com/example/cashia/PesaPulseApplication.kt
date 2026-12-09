@@ -3,14 +3,8 @@ package com.example.cashia
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresExtension
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,10 +60,9 @@ import com.example.cashia.models.CategoryViewModel
 import com.example.cashia.models.DashboardViewModel
 import com.example.cashia.models.ExportViewModel
 import com.example.cashia.models.SettingsViewModel
+import com.example.cashia.models.SummaryReportViewModel
 import com.example.cashia.models.TransactionsViewModel
 import com.example.cashia.models.UpcomingViewModel
-import com.example.cashia.models.SummaryReportViewModel
-import com.example.cashia.ui.screens.summary.SummaryReportScreen
 import com.example.cashia.ui.navigation.AppDestinations
 import com.example.cashia.ui.navigation.IslandNavigationBar
 import com.example.cashia.ui.reusedElements.FloatingQuickActionFab
@@ -83,6 +76,7 @@ import com.example.cashia.ui.screens.calendar.CalendarScreen
 import com.example.cashia.ui.screens.category.CategoryManagementScreen
 import com.example.cashia.ui.screens.dashboard.DashboardScreen
 import com.example.cashia.ui.screens.export.ExportScreen
+import com.example.cashia.ui.screens.summary.SummaryReportScreen
 import com.example.cashia.ui.screens.upcomingTransactions.UpcomingPaymentsScreen
 import com.example.cashia.ui.theme.LocalNavigationDockHeight
 import com.example.cashia.ui.theme.primaryGradient
@@ -127,7 +121,10 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
     val isTabDestination = navItems.any { it.route == currentRoute }
     LaunchedEffect(notificationRoute) {
         notificationRoute?.let { route ->
-            navController.navigate(route)
+            navController.navigate(route) {
+                launchSingleTop = true
+                popUpTo(navController.graph.startDestinationId) { saveState = true }
+            }
             onNotificationConsumed()
         }
     }
@@ -169,10 +166,10 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
             NavHost(
                 navController = navController,
                 startDestination = AppDestinations.Dashboard.route,
-                enterTransition = { fadeIn(tween(0)) },
-                exitTransition = { fadeOut(tween(0)) },
-                popEnterTransition = { fadeIn(tween(0)) },
-                popExitTransition = { fadeOut(tween(0)) },
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
                 modifier = Modifier.fillMaxSize()
             ) {
                 composable(AppDestinations.Dashboard.route) {
@@ -309,31 +306,15 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                 },
                 title = {
                     Column {
-                        AnimatedContent(
-                            targetState = PesaTimeConfiguration.screenTitle(currentRoute),
-                            transitionSpec = {
-                                (fadeIn(tween(180)) + scaleIn(tween(180), 0.97f))
-                                    .togetherWith(fadeOut(tween(120)) + scaleOut(tween(120), 0.97f))
-                            },
-                            label = "title"
-                        ) { title ->
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Black,
-                                    brush = primaryGradient(),
-                                )
+                        Text(
+                            text = PesaTimeConfiguration.screenTitle(currentRoute),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Black,
+                                brush = primaryGradient(),
                             )
-                        }
-                        AnimatedContent(
-                            targetState = PesaTimeConfiguration.screenSubtitle(currentRoute),
-                            transitionSpec = {
-                                fadeIn(tween(150)).togetherWith(fadeOut(tween(100)))
-                            },
-                            label = "subtitle"
-                        ) { subtitle ->
-                            if (subtitle.isNotEmpty()) Subtitles(text = subtitle)
-                        }
+                        )
+                        val subtitle = PesaTimeConfiguration.screenSubtitle(currentRoute)
+                        if (subtitle.isNotEmpty()) Subtitles(text = subtitle)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -421,21 +402,20 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = showBackToTodayFab,
-                    enter = fadeIn(tween(200)),
-                    exit = fadeOut(tween(150)),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 20.dp, bottom = 12.dp)
-                ) {
-                    FloatingQuickActionFab(
-                        onClick = { dashboardViewModel.setDate(today) },
-                        icon = Icons.Default.Today,
-                        contentDescription = "Today",
-                        modifier = Modifier.padding(bottom = dockHeight)
-                    )
+                if (showBackToTodayFab) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .padding(end = 20.dp, bottom = 12.dp)
+                    ) {
+                        FloatingQuickActionFab(
+                            onClick = { dashboardViewModel.setDate(today) },
+                            icon = Icons.Default.Today,
+                            contentDescription = "Today",
+                            modifier = Modifier.padding(bottom = dockHeight)
+                        )
+                    }
                 }
             }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -48,11 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,7 +74,6 @@ import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import java.time.DayOfWeek
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     isDarkTheme: Boolean,
@@ -83,122 +84,35 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val appVersion = remember { PesaTimeConfiguration.getAppVersion(context) }
-    var showDayPicker by remember { mutableStateOf(false) }
     val settingsViewModel: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.provideFactory(
-            (LocalContext.current.applicationContext as Application)
-        )
+        factory = SettingsViewModel.provideFactory(context.applicationContext as Application)
     )
 
-    // Collect all state flows from ViewModel — this is the single source of truth
+    // ViewModel is the single source of truth for everything shown here.
     val is24Hour by settingsViewModel.use24Hour.collectAsStateWithLifecycle()
+    val isBiometricEnabled by settingsViewModel.isBiometricEnabled.collectAsStateWithLifecycle()
+    val firstDayOfWeek by settingsViewModel.firstDayOfWeek.collectAsStateWithLifecycle()
 
     val biometricAuthenticator = remember { BiometricAuthenticator(context) }
+    var showDayPicker by remember { mutableStateOf(false) }
 
-    // Day picker dialog
     if (showDayPicker) {
-        PesaDialog(
-            onDismissRequest = { showDayPicker = false },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Rounded.CalendarViewWeek,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                "Week Starts On",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                "Transactions will be grouped starting from this day.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            val sortedDays = remember(PesaTimeConfiguration.firstDayOfWeek) {
-                val allDays = DayOfWeek.entries.toMutableList()
-                val selected = PesaTimeConfiguration.firstDayOfWeek
-                allDays.remove(selected)
-                allDays.add(0, selected)
-                allDays
-            }
-
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(sortedDays) { day ->
-                    val isSelected = PesaTimeConfiguration.firstDayOfWeek == day
-                    val backgroundColor = if (isSelected)
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                    else
-                        Color.Transparent
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(backgroundColor)
-                            .clickable {
-                                PesaActions.playClick(haptic)
-                                onFirstDayOfWeekChange(day)
-                                showDayPicker = false
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = day.name.lowercase().replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                brush = if (isSelected) primaryGradient() else null,
-                            ),
-                            color = if (!isSelected) MaterialTheme.colorScheme.onSurface else Color.Unspecified
-                        )
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-        }
+        WeekStartDialog(
+            selected = firstDayOfWeek,
+            onSelect = { day ->
+                PesaActions.playClick(haptic)
+                onFirstDayOfWeekChange(day)
+                showDayPicker = false
+            },
+            onDismiss = { showDayPicker = false }
+        )
     }
-
-    // Time picker dialog and reminder-time preview moved to NotificationsSettingsScreen.
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Categories
         item {
             SectionCard(title = "Categories") {
                 SettingsActionItem(
@@ -208,13 +122,11 @@ fun SettingsScreen(
                     onClick = {
                         PesaActions.playSuccess(haptic)
                         navController.navigate("categories")
-                    },
-                    isExpanded = false
+                    }
                 )
             }
         }
 
-        // Appearance
         item {
             SectionCard(title = "Appearance") {
                 SettingsToggleItem(
@@ -229,16 +141,13 @@ fun SettingsScreen(
                 )
                 SettingsActionItem(
                     label = "Week Starts On",
-                    subtitle = PesaTimeConfiguration.firstDayOfWeek.name.lowercase()
-                        .replaceFirstChar { it.uppercase() },
+                    subtitle = firstDayOfWeek.displayName(),
                     icon = Icons.Rounded.CalendarViewWeek,
                     onClick = {
                         PesaActions.playClick(haptic)
                         showDayPicker = true
-                    },
-                    isExpanded = false
+                    }
                 )
-                // ✅ NEW: 24-hour clock toggle
                 SettingsToggleItem(
                     label = "24-Hour Clock",
                     subtitle = if (is24Hour) "Time shown in 24-hour format." else "Time shown in 12-hour format.",
@@ -252,38 +161,34 @@ fun SettingsScreen(
             }
         }
 
-        // Security
         item {
             SectionCard(title = "Security") {
                 SettingsToggleItem(
                     label = "App Lock",
                     subtitle = "Secure your financial data with biometrics or device PIN.",
                     icon = Icons.Rounded.Fingerprint,
-                    // ✅ FIX: Read directly from PesaTimeConfiguration (backed by mutableStateOf,
-                    //    so Compose will recompose when it changes — no crash from stale state)
-                    checked = PesaTimeConfiguration.isBiometricEnabled,
+                    checked = isBiometricEnabled,
                     onCheckedChange = { enable ->
                         PesaActions.playClick(haptic)
-                        if (enable) {
-                            val activity = context as? FragmentActivity
-                            activity?.let {
+                        if (!enable) {
+                            settingsViewModel.setBiometric(false)
+                        } else {
+                            // Only turn it on after the user proves they can pass the prompt.
+                            (context as? FragmentActivity)?.let { activity ->
                                 biometricAuthenticator.promptAuthenticator(
-                                    activity = it,
+                                    activity = activity,
                                     onSuccess = { settingsViewModel.setBiometric(true) },
                                     onError = { msg ->
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 )
                             }
-                        } else {
-                            settingsViewModel.setBiometric(false)
                         }
                     }
                 )
             }
         }
 
-        // Notifications
         item {
             SectionCard("Notifications") {
                 SettingsActionItem(
@@ -293,13 +198,11 @@ fun SettingsScreen(
                     onClick = {
                         PesaActions.playClick(haptic)
                         navController.navigate(AppDestinations.NotificationsSettings.route)
-                    },
-                    isExpanded = false
+                    }
                 )
             }
         }
 
-        // Data
         item {
             SectionCard(title = "Data") {
                 SettingsActionItem(
@@ -309,62 +212,147 @@ fun SettingsScreen(
                     onClick = {
                         PesaActions.playClick(haptic)
                         navController.navigate(AppDestinations.Export.route)
-                    },
-                    isExpanded = false
+                    }
                 )
             }
         }
 
-        // About
-        item {
-            var showSummary by remember { mutableStateOf(false) }
-            SectionCard(title = "About") {
-                SettingsActionItem(
-                    label = "PesaPulse Version",
-                    subtitle = appVersion,
-                    icon = Icons.Rounded.Info,
-                    onClick = {
-                        PesaActions.playClick(haptic)
-                        showSummary = !showSummary
-                    },
-                    isExpanded = showSummary
-                )
-                AnimatedVisibility(visible = showSummary) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "PesaPulse is your intelligent financial heartbeat. By securely transforming M-Pesa SMS alerts into real-time visual insights, we turn your transaction history into a roadmap for wealth.",
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.5.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+        item { AboutSection(appVersion) }
+    }
+}
+
+private fun DayOfWeek.displayName() = name.lowercase().replaceFirstChar { it.uppercase() }
+
+@Composable
+private fun WeekStartDialog(
+    selected: DayOfWeek,
+    onSelect: (DayOfWeek) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PesaDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.CalendarViewWeek, null, tint = MaterialTheme.colorScheme.primary)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            "Week Starts On",
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            "Transactions will be grouped starting from this day.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(DayOfWeek.entries) { day ->
+                val isSelected = day == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                            else Color.Transparent
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FeatureSmallBadge("Zero Manual Entry", Icons.Rounded.AutoAwesome)
-                            FeatureSmallBadge("100% Offline", Icons.Rounded.Shield)
-                        }
-                        Text(
-                            "By: George Josiah",
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .clickable { PesaActions.playClick(haptic) },
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Black,
-                                brush = primaryGradient(),
-                            )
+                        .clickable { onSelect(day) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = day.displayName(),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                            brush = if (isSelected) primaryGradient() else null,
+                        ),
+                        color = if (!isSelected) MaterialTheme.colorScheme.onSurface else Color.Unspecified
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Selected",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
             }
         }
+
+        Spacer(Modifier.height(16.dp))
     }
 }
+
+@Composable
+private fun AboutSection(appVersion: String) {
+    val haptic = LocalHapticFeedback.current
+    var expanded by remember { mutableStateOf(false) }
+
+    SectionCard(title = "About") {
+        SettingsActionItem(
+            label = "PesaPulse Version",
+            subtitle = appVersion,
+            icon = Icons.Rounded.Info,
+            onClick = {
+                PesaActions.playClick(haptic)
+                expanded = !expanded
+            },
+            isExpanded = expanded
+        )
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "PesaPulse is your intelligent financial heartbeat. By securely transforming M-Pesa SMS alerts into real-time visual insights, we turn your transaction history into a roadmap for wealth.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FeatureSmallBadge("Zero Manual Entry", Icons.Rounded.AutoAwesome)
+                    FeatureSmallBadge("100% Offline", Icons.Rounded.Shield)
+                }
+                Text(
+                    "By: George Josiah",
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .clickable { PesaActions.playClick(haptic) },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        brush = primaryGradient(),
+                    )
+                )
+            }
+        }
+    }
+}
+
+// ── Shared row components (also used by NotificationsSettingsScreen) ────────
 
 @Composable
 fun FeatureSmallBadge(text: String, icon: ImageVector) {
@@ -386,17 +374,19 @@ fun FeatureSmallBadge(text: String, icon: ImageVector) {
     }
 }
 
+/** Whole row is the touch target; the switch itself is display-only. */
 @Composable
 fun SettingsToggleItem(
     label: String,
     subtitle: String,
     icon: ImageVector,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -407,7 +397,7 @@ fun SettingsToggleItem(
                 label,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 subtitle,
@@ -417,7 +407,7 @@ fun SettingsToggleItem(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
@@ -430,19 +420,22 @@ fun SettingsToggleItem(
     }
 }
 
+/** [enabled] = false dims the row and ignores taps (used when its parent toggle is off). */
 @Composable
 fun SettingsActionItem(
     label: String,
     subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    isExpanded: Boolean
+    isExpanded: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(16.dp),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(16.dp)
+            .alpha(if (enabled) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -451,7 +444,7 @@ fun SettingsActionItem(
             Text(
                 label,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -486,5 +479,3 @@ fun SettingsIconBox(icon: ImageVector) {
         )
     }
 }
-
-

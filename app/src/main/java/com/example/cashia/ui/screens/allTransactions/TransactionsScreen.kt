@@ -1,6 +1,8 @@
 package com.example.cashia.ui.screens.allTransactions
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -326,6 +328,8 @@ fun TransactionScreen(
 
         AnimatedVisibility(
             visible = showBackToTop,
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp)

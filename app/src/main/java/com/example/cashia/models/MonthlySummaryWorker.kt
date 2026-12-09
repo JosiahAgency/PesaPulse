@@ -73,7 +73,7 @@ class MonthlySummaryWorker(
                 }
             }
 
-            NotificationHelper.post(
+            val posted = NotificationHelper.post(
                 context,
                 id = ID,
                 channelId = NotificationHelper.CH_PERIODIC,
@@ -83,14 +83,22 @@ class MonthlySummaryWorker(
                     "month", monthStart.toString()
                 )
             )
-            NotificationRuntimeStore.recordSuccess(context, NotificationStream.MONTHLY)
+            if (posted) NotificationRuntimeStore.recordSuccess(context, NotificationStream.MONTHLY)
+            else NotificationRuntimeStore.recordError(
+                context,
+                NotificationStream.MONTHLY,
+                "Notifications are blocked."
+            )
+
             return Result.success()
         } catch (e: Exception) {
-            NotificationRuntimeStore.recordError(context, NotificationStream.MONTHLY, e.localizedMessage)
+            NotificationRuntimeStore.recordError(
+                context,
+                NotificationStream.MONTHLY,
+                e.localizedMessage
+            )
             return Result.failure()
         } finally {
-            // Queue next month's run even when disabled or on failure, so the chain
-            // never dies. APPEND keeps this running instance from cancelling itself.
             NotificationScheduler.scheduleMonthly(context, fromWorker = true)
         }
     }

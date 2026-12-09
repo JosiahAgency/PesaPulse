@@ -54,19 +54,10 @@ import java.time.temporal.TemporalAdjusters
 private val accessibleDateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE d MMMM yyyy")
 
-/**
- * The pager is virtually endless: pages map to `anchorWeek + (page - anchor)` weeks, so a
- * ~1M-page window centred on today covers roughly ±9,600 years of swiping in either
- * direction — far beyond `LocalDate`'s useful range, unlike the previous ±500-week window.
- */
+
 private const val WEEK_PAGER_PAGE_COUNT = 1_000_001
 private const val WEEK_PAGER_ANCHOR_PAGE = WEEK_PAGER_PAGE_COUNT / 2
 
-/**
- * Week strip for day/week scopes, and a period stepper for month/year scopes — the strip can
- * only express a 7-day window, so leaving it on screen while the dashboard is scoped to a
- * month or a year made day taps look unrelated to the period they actually changed.
- */
 @Composable
 fun WeeklyCalendar(
     hapticFeedback: HapticFeedback,

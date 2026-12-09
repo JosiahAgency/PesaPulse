@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.example.cashia.models.BudgetProgress
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.ui.theme.CurrencyAmountStyle
 import com.example.cashia.utility.PesaTimeConfiguration
 import java.time.format.DateTimeFormatter
@@ -36,7 +35,7 @@ fun MonthlyBudgetCard(progress: BudgetProgress) {
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel("Monthly budget")
-                Subtitles("${progress.budget.month.format(DateTimeFormatter.ofPattern("MMMM yyyy"))} · Full month")
+                AnalyticsSubtitle("${progress.budget.month.format(DateTimeFormatter.ofPattern("MMMM yyyy"))} · Full month")
             }
 
             BudgetMetric(
@@ -63,7 +62,7 @@ fun MonthlyBudgetCard(progress: BudgetProgress) {
                 target = progress.budget.savingsGoal,
                 accent = if (progress.netSaved < 0) colors.error else colors.tertiary
             )
-            Subtitles("Income minus spending")
+            AnalyticsSubtitle("Income minus spending")
 
             if (progress.unknownFeeCount > 0) {
                 Surface(
@@ -96,7 +95,7 @@ private fun BudgetMetric(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Subtitles(label)
+        AnalyticsSubtitle(label)
         Text(
             text = PesaTimeConfiguration.formatCurrency(amount),
             style = MaterialTheme.typography.headlineSmall.merge(CurrencyAmountStyle),

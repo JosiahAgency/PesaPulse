@@ -11,6 +11,7 @@ import com.example.cashia.utility.NotificationRuntimeStore
 import com.example.cashia.utility.NotificationScheduler
 import com.example.cashia.utility.NotificationStream
 import com.example.cashia.utility.PesaTimeConfiguration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -29,7 +30,17 @@ class DailyDigestWorker(
         try {
             val db = AppDatabase.getDatabase(context)
             // Daily safety-net: catches balance dips even on days with no new SMS sync.
-            BalanceAlertService.checkAndNotify(context, db)
+            try {
+                BalanceAlertService.checkAndNotify(context, db)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NotificationRuntimeStore.recordError(
+                    context,
+                    NotificationStream.DAILY,
+                    "Balance check: ${e.localizedMessage}"
+                )
+            }
 
             if (!PesaTimeConfiguration.isDailyDigestEnabled) return Result.success()
 
@@ -62,7 +73,7 @@ class DailyDigestWorker(
                 else append("\n🌿 No M-Pesa activity today")
             }
 
-            NotificationHelper.post(
+            val posted = NotificationHelper.post(
                 context,
                 id = ID,
                 channelId = NotificationHelper.CH_DAILY,
@@ -70,14 +81,19 @@ class DailyDigestWorker(
                 body = body,
                 deepLinkRoute = AppDestinations.SummaryReport.buildRoute("day", today)
             )
-            NotificationRuntimeStore.recordSuccess(context, NotificationStream.DAILY)
+            if (posted) NotificationRuntimeStore.recordSuccess(context, NotificationStream.DAILY)
+            else NotificationRuntimeStore.recordError(
+                context, NotificationStream.DAILY, "Notifications are blocked."
+            )
             return Result.success()
         } catch (e: Exception) {
-            NotificationRuntimeStore.recordError(context, NotificationStream.DAILY, e.localizedMessage)
+            NotificationRuntimeStore.recordError(
+                context,
+                NotificationStream.DAILY,
+                e.localizedMessage
+            )
             return Result.failure()
         } finally {
-            // Queue tomorrow's run even when disabled or on failure, so the chain
-            // never dies. APPEND keeps this running instance from cancelling itself.
             NotificationScheduler.scheduleDailyDigest(context, fromWorker = true)
         }
     }

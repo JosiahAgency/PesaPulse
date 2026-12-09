@@ -28,12 +28,12 @@ class ExportViewModel(private val context: Context) : ViewModel() {
 
     /** Quick period presets shown as chips; [CUSTOM] defers to [customStart]/[customEnd]. */
     enum class PeriodPreset(val label: String) {
+        CUSTOM("Custom Range"),
         THIS_MONTH("This Month"),
         LAST_MONTH("Last Month"),
         LAST_3_MONTHS("Last 3 Months"),
         THIS_YEAR("This Year"),
         ALL_TIME("All Time"),
-        CUSTOM("Custom Range"),
     }
 
     sealed class ExportEvent {

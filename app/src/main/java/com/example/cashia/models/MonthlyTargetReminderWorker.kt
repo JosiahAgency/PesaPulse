@@ -5,7 +5,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.cashia.ui.navigation.AppDestinations
 import com.example.cashia.utility.NotificationHelper
+import com.example.cashia.utility.NotificationRuntimeStore
 import com.example.cashia.utility.NotificationScheduler
+import com.example.cashia.utility.NotificationStream
 import com.example.cashia.utility.PesaTimeConfiguration
 
 /**
@@ -20,22 +22,36 @@ class MonthlyTargetReminderWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        NotificationRuntimeStore.recordAttempt(context, NotificationStream.TARGET)
         try {
             if (!PesaTimeConfiguration.isMonthlyTargetReminderEnabled) return Result.success()
-            if (PesaTimeConfiguration.hasMonthlyTargetSet) return Result.success()
+            if (PesaTimeConfiguration.hasMonthlyTargetSet) {
+                NotificationRuntimeStore.recordSuccess(context, NotificationStream.TARGET)
+                return Result.success()
+            }
 
-            NotificationHelper.post(
+            val posted = NotificationHelper.post(
                 context,
                 id = ID,
                 channelId = NotificationHelper.CH_TARGET_NAG,
                 title = "🎯 Set a Monthly Target",
                 body = "You haven't set a monthly spending limit or savings goal yet. " +
-                    "Tap to set one so Cashia can track your progress.",
+                        "Tap to set one so Cashia can track your progress.",
                 deepLinkRoute = AppDestinations.NotificationsSettings.route
             )
+            if (posted) NotificationRuntimeStore.recordSuccess(context, NotificationStream.TARGET)
+            else NotificationRuntimeStore.recordError(
+                context, NotificationStream.TARGET, "Notifications are blocked."
+            )
             return Result.success()
+        } catch (e: Exception) {
+            NotificationRuntimeStore.recordError(
+                context,
+                NotificationStream.TARGET,
+                e.localizedMessage
+            )
+            return Result.failure()
         } finally {
-            // The scheduler respects the latest enabled setting before chaining.
             NotificationScheduler.scheduleMonthlyTargetReminder(context, fromWorker = true)
         }
     }

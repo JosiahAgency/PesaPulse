@@ -1,8 +1,5 @@
 package com.example.cashia.ui.navigation
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -125,21 +122,11 @@ private fun DockItem(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        targetValue = if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = tween(180),
-        label = "tabBackground"
-    )
-    val tint by animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
-        animationSpec = tween(180),
-        label = "tabTint"
-    )
-    val indicatorWidth by animateDpAsState(
-        targetValue = if (selected) 18.dp else 0.dp,
-        animationSpec = tween(180),
-        label = "tabIndicator"
-    )
+    val background =
+        if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent
+    val tint =
+        if (selected) colors.primary else colors.onSurfaceVariant
+    val indicatorWidth = if (selected) 18.dp else 0.dp
     Column(
         modifier = modifier
             .heightIn(min = 66.dp)

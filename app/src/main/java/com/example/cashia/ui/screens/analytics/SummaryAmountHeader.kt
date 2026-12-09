@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
@@ -71,7 +70,7 @@ fun SummaryAmountHeader(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Subtitles("Total ${type.name.lowercase().replaceFirstChar { it.uppercase() }}")
+                    AnalyticsSubtitle("Total ${type.name.lowercase().replaceFirstChar { it.uppercase() }}")
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = PesaTimeConfiguration.formatCurrency(totalAmount),
@@ -89,7 +88,7 @@ fun SummaryAmountHeader(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Subtitles(
+                            AnalyticsSubtitle(
                                 "${if (percentageChange > 0) "+" else ""}${
                                     percentageChange
                                         .roundToInt()

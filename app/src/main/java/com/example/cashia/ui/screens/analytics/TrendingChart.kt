@@ -2,6 +2,8 @@ package com.example.cashia.ui.screens.analytics
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -52,7 +54,6 @@ import androidx.compose.ui.zIndex
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
@@ -97,15 +98,7 @@ fun GlassyTrendChart(
         (groupedData.values.maxOrNull() ?: 1.0).toFloat().coerceAtLeast(1f)
     }
     val yAxisLabels = listOf(maxAmount, maxAmount / 2, 0f)
-    val animated = remember { Animatable(0f) }
     var expanded by remember { mutableStateOf(true) }
-
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            animated.snapTo(0f)
-            animated.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-        }
-    }
 
     GlassySurface {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -119,7 +112,7 @@ fun GlassyTrendChart(
                 Column {
                     SectionLabel("TREND ANALYSIS")
                     Spacer(Modifier.height(4.dp))
-                    Subtitles("Tap Bars for Details")
+                    AnalyticsSubtitle("Tap Bars for Details")
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -142,8 +135,8 @@ fun GlassyTrendChart(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(180))
+                enter = EnterTransition.None,
+                exit = ExitTransition.None
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Spacer(Modifier.height(24.dp))
@@ -243,7 +236,10 @@ fun GlassyTrendChart(
                                         ),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = if (type == TransactionType.INCOME)
+                                            MaterialTheme.colorScheme.onTertiary
+                                        else
+                                            MaterialTheme.colorScheme.onError
                                     )
                                 }
                             }

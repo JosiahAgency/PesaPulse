@@ -27,7 +27,11 @@ class UpcomingReminderWorker(
         NotificationRuntimeStore.recordAttempt(context, NotificationStream.UPCOMING)
         run()
     } catch (e: Exception) {
-        NotificationRuntimeStore.recordError(context, NotificationStream.UPCOMING, e.localizedMessage)
+        NotificationRuntimeStore.recordError(
+            context,
+            NotificationStream.UPCOMING,
+            e.localizedMessage
+        )
         Result.failure()
     } finally {
         // Queue tomorrow's run so the one-time chain never dies.
@@ -40,50 +44,84 @@ class UpcomingReminderWorker(
         val db = AppDatabase.getDatabase(context)
         val pending = withContext(Dispatchers.IO) { db.upcomingTransactionDao().getPendingOnce() }
         val today = LocalDate.now()
+        val todayEpoch = today.toEpochDay()
         val window = PesaTimeConfiguration.upcomingReminderDaysBefore.toLong()
+
+        val activeKeys = mutableSetOf<String>()
+        var blocked = false
 
         pending.forEach { tx ->
             val dueDate = runCatching { LocalDate.parse(tx.dueDate) }.getOrNull() ?: return@forEach
             val daysUntil = ChronoUnit.DAYS.between(today, dueDate)
             val icon = if (tx.type == UpcomingType.INCOME) "💰" else "💸"
+            val amount = NotificationHelper.ksh(tx.amount)
 
-            when {
-                // Upcoming (due today through the user's reminder window)
-                daysUntil in 0..window -> {
+            if (daysUntil in 0..window) {
+                val key = "up_${tx.id}_${tx.dueDate}"
+                activeKeys += key
+                val last = NotificationRuntimeStore.getItemNotifiedDay(context, key)
+                val shouldNotify =
+                    last != todayEpoch && (last < 0 || daysUntil <= 1 || daysUntil == window)
+                if (shouldNotify) {
                     val whenText = when (daysUntil) {
                         0L -> "Due TODAY"
                         1L -> "Due TOMORROW"
                         else -> "Due in $daysUntil days"
                     }
-                    NotificationHelper.post(
+                    val posted = NotificationHelper.post(
                         context,
-                        id = 2000 + (tx.id.hashCode() and 0x3FF),
+                        id = 2000,
+                        tag = "upcoming_${tx.id}",
                         channelId = NotificationHelper.CH_UPCOMING,
                         title = "⏰ ${tx.title}",
-                        body = "$icon ${NotificationHelper.ksh(tx.amount)} • $whenText"
+                        body = "$icon $amount • $whenText",
+                        deepLinkRoute = "upcoming_payments"
                     )
-                }
-
-                // Overdue: alert the day it becomes overdue, then re-alert weekly
-                // until the user marks it paid/cancelled — no longer capped at 3 days.
-                daysUntil < 0 && (daysUntil == -1L || abs(daysUntil) % 7 == 0L) -> {
-                    val whenText = "⚠️ OVERDUE by ${abs(daysUntil)} day(s)"
-                    NotificationHelper.post(
+                    if (posted) NotificationRuntimeStore.setItemNotifiedDay(
                         context,
-                        id = 3000 + (tx.id.hashCode() and 0x3FF),
+                        key,
+                        todayEpoch
+                    )
+                    else blocked = true
+                }
+            } else if (daysUntil < 0) {
+                val key = "od_${tx.id}_${tx.dueDate}"
+                activeKeys += key
+                val last = NotificationRuntimeStore.getItemNotifiedDay(context, key)
+                val shouldNotify = last < 0 || todayEpoch - last >= 7
+                if (shouldNotify) {
+                    val posted = NotificationHelper.post(
+                        context,
+                        id = 3000,
+                        tag = "overdue_${tx.id}",
                         channelId = NotificationHelper.CH_OVERDUE,
                         title = "⚠️ ${tx.title}",
-                        body = "$icon ${NotificationHelper.ksh(tx.amount)} • $whenText"
+                        body = "$icon $amount • ⚠️ OVERDUE by ${abs(daysUntil)} day(s)",
+                        deepLinkRoute = "upcoming_payments"
                     )
+                    if (posted) NotificationRuntimeStore.setItemNotifiedDay(
+                        context,
+                        key,
+                        todayEpoch
+                    )
+                    else blocked = true
                 }
             }
         }
 
-        NotificationRuntimeStore.recordSuccess(context, NotificationStream.UPCOMING)
+        NotificationRuntimeStore.pruneItems(context, activeKeys)
+        if (blocked) NotificationRuntimeStore.recordError(
+            context,
+            NotificationStream.UPCOMING,
+            "Notifications are blocked"
+        )
+        else NotificationRuntimeStore.recordSuccess(context, NotificationStream.UPCOMING)
+
         return Result.success()
     }
 
     companion object {
         const val WORK_NAME = "upcoming_reminders"
+
     }
 }

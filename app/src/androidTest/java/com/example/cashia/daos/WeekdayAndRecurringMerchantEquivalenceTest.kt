@@ -85,7 +85,11 @@ class WeekdayAndRecurringMerchantEquivalenceTest {
         dao.insertTransactions(fixture)
 
         val expected = weekdaySpendPattern(fixture, "expense")
-        val actualRows = dao.getWeekdaySpendPattern("expense").first()
+        val actualRows = dao.getWeekdaySpendPattern(
+            "expense",
+            "2026-01-01",
+            "2026-12-31"
+        ).first()
         val byDow = actualRows.associateBy { it.dow }
         val actual = DayOfWeek.entries.map { dow ->
             val row = byDow[dow.value % 7]
@@ -126,7 +130,13 @@ class WeekdayAndRecurringMerchantEquivalenceTest {
         // Mirror that ordering here — the SQL query picks the same row via a MAX(timestamp)
         // bare-column trick (see TransactionDao.getRecurringMerchants).
         val expected = detectRecurringMerchants(fixture.sortedByDescending { it.timestamp }, "expense")
-        val actualRows = dao.getRecurringMerchants("expense", minMonths = 2, limit = 8).first()
+        val actualRows = dao.getRecurringMerchants(
+            "expense",
+            "2026-01-01",
+            "2026-12-31",
+            minMonths = 2,
+            limit = 8
+        ).first()
 
         assertEquals(expected.size, actualRows.size)
         expected.forEachIndexed { i, e ->

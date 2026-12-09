@@ -239,12 +239,15 @@ class CategoryViewModel(
                                 .joinToString(", ")
                             val category = CustomCategory(
                                 id = draft.editingCategory?.id
-                                    ?: "custom_${UUID.randomUUID().toString().replace("-", "").take(8)}",
+                                    ?: "custom_${
+                                        UUID.randomUUID().toString().replace("-", "").take(8)
+                                    }",
                                 label = label,
                                 emoji = draft.draftEmoji.ifBlank { "📦" },
                                 keywords = keywords,
                                 parentId = draft.editingCategory?.parentId,
-                                createdAt = draft.editingCategory?.createdAt ?: System.currentTimeMillis()
+                                createdAt = draft.editingCategory?.createdAt
+                                    ?: System.currentTimeMillis()
                             )
                             categoryDao.upsertCategory(category)
                             if (keywords.isNotBlank()) reclassifyWithCustomCategory(category)
@@ -252,8 +255,9 @@ class CategoryViewModel(
                     }
                 }
                 uiState = CategoryManageState()
-                operationMessage = if (draft.editingCategory != null || draft.editingSystemCategory != null)
-                    "Category updated." else "Category created."
+                operationMessage =
+                    if (draft.editingCategory != null || draft.editingSystemCategory != null)
+                        "Category updated." else "Category created."
             } catch (e: SQLiteException) {
                 Log.e("CategoryViewModel", "Could not save category", e)
                 uiState = draft.copy(error = "Could not save your category. Please try again.")

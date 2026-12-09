@@ -354,11 +354,18 @@ interface TransactionDao {
                COUNT(DISTINCT date) AS activeDays,
                COUNT(*) AS txCount
         FROM MpesaTransactions
-        WHERE type = :type AND reversedTxId IS NULL
+        WHERE type = :type
+          AND reversedTxId IS NULL
+          AND date >= :startDate
+          AND date <= :endDate
         GROUP BY dow
         """
     )
-    fun getWeekdaySpendPattern(type: String): Flow<List<WeekdaySpendRow>>
+    fun getWeekdaySpendPattern(
+        type: String,
+        startDate: String,
+        endDate: String
+    ): Flow<List<WeekdaySpendRow>>
 
     /**
      * Recipients seen in >= minMonths distinct calendar months, pushed into SQL.
@@ -376,14 +383,23 @@ interface TransactionDao {
                COUNT(*) AS occurrences,
                MAX(timestamp) AS lastTimestamp
         FROM MpesaTransactions
-        WHERE type = :type AND reversedTxId IS NULL
+        WHERE type = :type
+          AND reversedTxId IS NULL
+          AND date >= :startDate
+          AND date <= :endDate
         GROUP BY LOWER(TRIM(recipient))
         HAVING COUNT(DISTINCT substr(date, 1, 7)) >= :minMonths
         ORDER BY occurrences DESC
         LIMIT :limit
         """
     )
-    fun getRecurringMerchants(type: String, minMonths: Int = 2, limit: Int = 8): Flow<List<RecurringMerchantRow>>
+    fun getRecurringMerchants(
+        type: String,
+        startDate: String,
+        endDate: String,
+        minMonths: Int = 2,
+        limit: Int = 8
+    ): Flow<List<RecurringMerchantRow>>
 
     /**
      * Re-classify every transaction from the same recipient when the user
