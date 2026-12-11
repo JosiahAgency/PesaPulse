@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.cashia.models.CalendarActivity
 import com.example.cashia.models.MonthPaceState
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.ui.theme.primaryGradient
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
@@ -134,11 +135,24 @@ fun WeeklyCalendar(
                 ) { page ->
                     val weekOffset = (page - WEEK_PAGER_ANCHOR_PAGE).toLong()
                     val weekStart = anchorWeekStart.plusWeeks(weekOffset)
+                    val isSelectedWeek = scope == TimeScope.WEEK && weekStart == selectedDate.with(
+                        TemporalAdjusters.previousOrSame(firstDayOfWeek)
+                    )
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .then(
+                                if (isSelectedWeek) {
+                                    Modifier
+                                        .background(primaryGradient())
+                                        .padding(vertical = 2.dp)
+                                } else {
+                                    Modifier
+                                }
+                            ),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         for (dayOffset in 0..6) {
@@ -146,14 +160,8 @@ fun WeeklyCalendar(
                             val dateStr = date.toString()
                             WeeklyDayItem(
                                 date = date,
-                                isSelected = if (scope == TimeScope.WEEK) {
-                                    date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)) ==
-                                            selectedDate.with(
-                                                TemporalAdjusters.previousOrSame(firstDayOfWeek)
-                                            )
-                                } else {
-                                    date == selectedDate
-                                },
+                                isDaySelected = scope == TimeScope.DAY && date == selectedDate,
+                                isInSelectedWeek = isSelectedWeek,
                                 isToday = date == today,
                                 hasIncome = dateStr in incomeDates,
                                 hasExpense = dateStr in expenseDates,
@@ -287,7 +295,8 @@ private fun MonthPaceRow(
 @Composable
 fun WeeklyDayItem(
     date: LocalDate,
-    isSelected: Boolean,
+    isDaySelected: Boolean,
+    isInSelectedWeek: Boolean,
     isToday: Boolean,
     hasIncome: Boolean,
     hasExpense: Boolean,
@@ -298,9 +307,8 @@ fun WeeklyDayItem(
         date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
     }
     val dayNumber = remember(date) { date.dayOfMonth.toString() }
-    // The activity dots are the only cue that a day has transactions, and they differ by
-    // colour alone — so the shapes differ too (circle = money in, square = money out) and the
-    // whole cell carries one merged description for screen readers.
+    val isHighlighted = isDaySelected || isInSelectedWeek
+
     val cellDescription = remember(date, isToday, hasIncome, hasExpense) {
         buildString {
             append(date.format(accessibleDateFormatter))
@@ -324,11 +332,15 @@ fun WeeklyDayItem(
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = cellDescription
-                if (isSelected) selected = true
+                if (isHighlighted) selected = true
             }
             .then(
                 when {
-                    isSelected -> Modifier.background(primaryGradient())
+                    isDaySelected -> Modifier.background(primaryGradient())
+                    isInSelectedWeek && isToday -> Modifier
+                        .background(Color.White.copy(alpha = 0.2f))
+                        .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+
                     isToday -> Modifier.border(
                         1.dp,
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
@@ -345,8 +357,8 @@ fun WeeklyDayItem(
         Text(
             text = dayName,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) Color.White.copy(alpha = 0.8f)
+            fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
+            color = if (isHighlighted) Color.White.copy(alpha = 0.85f)
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
@@ -354,7 +366,7 @@ fun WeeklyDayItem(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color = when {
-                isSelected -> Color.White
+                isHighlighted -> Color.White
                 isToday -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onSurface
             }
@@ -369,8 +381,8 @@ fun WeeklyDayItem(
                         .size(4.dp)
                         .clip(CircleShape)
                         .background(
-                            if (isSelected) Color.White
-                            else MaterialTheme.colorScheme.tertiary
+                            if (isHighlighted) Color.White
+                            else LocalIncomeColor.current
                         )
                 )
             }
@@ -380,7 +392,7 @@ fun WeeklyDayItem(
                         .size(4.dp)
                         .clip(RoundedCornerShape(1.dp))
                         .background(
-                            if (isSelected) Color.White.copy(alpha = 0.6f)
+                            if (isHighlighted) Color.White.copy(alpha = 0.6f)
                             else MaterialTheme.colorScheme.error
                         )
                 )

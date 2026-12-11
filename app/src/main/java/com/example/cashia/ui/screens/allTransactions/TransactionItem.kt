@@ -67,6 +67,7 @@ import com.example.cashia.models.UpcomingViewModel
 import com.example.cashia.ui.reusedElements.CategoryIndex
 import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.ui.screens.category.CategoryPickerSheet
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.formatAmount
@@ -122,7 +123,7 @@ private fun ReversalPairItem(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
-    val accentColor = colorScheme.tertiary
+    val accentColor = LocalIncomeColor.current
 
     val glassAlpha = remember(colorScheme.background) {
         if (colorScheme.background.luminance() > 0.5f) 0.6f else 0.4f
@@ -358,12 +359,13 @@ private fun NormalTransactionItem(
 
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val incomeColor = LocalIncomeColor.current
 
     // [OPT] accentColor depends on three cheap booleans; memoize so copy() isn't called
     //        on every recomposition when nothing relevant has changed
-    val accentColor = remember(isIncome, isExpense, wasReversed, colorScheme) {
+    val accentColor = remember(isIncome, isExpense, wasReversed, colorScheme, incomeColor) {
         val raw = when {
-            isIncome -> colorScheme.tertiary
+            isIncome -> incomeColor
             isExpense -> colorScheme.error
             else -> colorScheme.onSurfaceVariant
         }

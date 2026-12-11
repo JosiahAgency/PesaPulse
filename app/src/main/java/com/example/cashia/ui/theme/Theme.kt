@@ -3,6 +3,7 @@ package com.example.cashia.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ fun PesaPulseTheme(
     } else {
         LightColorScheme
     }
+    val incomeColor = if (darkTheme) IncomeGreenDark else IncomeGreenLight
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -33,11 +35,13 @@ fun PesaPulseTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colors,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalIncomeColor provides incomeColor) {
+        MaterialTheme(
+            colorScheme = colors,
+            typography = Typography,
+            content = content
+        )
+    }
 }
 
 @Composable

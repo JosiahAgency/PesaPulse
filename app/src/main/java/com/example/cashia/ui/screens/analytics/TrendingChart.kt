@@ -54,6 +54,7 @@ import androidx.compose.ui.zIndex
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
@@ -68,7 +69,7 @@ fun GlassyTrendChart(
 ) {
     val haptic = LocalHapticFeedback.current
     val baseColor = if (type == TransactionType.INCOME)
-        MaterialTheme.colorScheme.tertiary
+        LocalIncomeColor.current
     else
         MaterialTheme.colorScheme.error
 

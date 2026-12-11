@@ -74,6 +74,7 @@ import com.example.cashia.models.UpcomingViewModel
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.screens.category.CategoryPickerSheet
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import java.time.LocalDate
@@ -136,7 +137,7 @@ fun UpcomingTransactionCard(
                     Text(
                         tx.title,
                         color = if (tx.type == UpcomingType.INCOME)
-                            MaterialTheme.colorScheme.tertiary
+                            LocalIncomeColor.current
                         else
                             MaterialTheme.colorScheme.error,
                         maxLines = 1,
@@ -183,7 +184,7 @@ fun UpcomingTransactionCard(
                         PesaTimeConfiguration.formatCurrency(tx.amount),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                         color = if (tx.type == UpcomingType.INCOME)
-                            MaterialTheme.colorScheme.tertiary
+                            LocalIncomeColor.current
                         else
                             MaterialTheme.colorScheme.error
                     )
@@ -297,7 +298,7 @@ fun UpcomingPreviewSection(
             val resolved = allCategories.find { it.id == tx.categoryId }
             val emoji = resolved?.emoji ?: "📦"
             val accentColor = if (tx.type == UpcomingType.INCOME)
-                MaterialTheme.colorScheme.tertiary
+                LocalIncomeColor.current
             else
                 MaterialTheme.colorScheme.error
 

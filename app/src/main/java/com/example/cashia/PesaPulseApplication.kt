@@ -173,99 +173,113 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                 modifier = Modifier.fillMaxSize()
             ) {
                 composable(AppDestinations.Dashboard.route) {
-                    DashboardScreen(
-                        sharedViewModel,
-                        categoryViewModel,
-                        upcomingViewModel,
-                        dashboardViewModel,
-                        onNavigateToUpcoming = {
-                            navController.navigate(AppDestinations.UpcomingPayments.route) {
-                                launchSingleTop = true
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                restoreState = true
+                    NavigationPage {
+                        DashboardScreen(
+                            sharedViewModel,
+                            categoryViewModel,
+                            upcomingViewModel,
+                            dashboardViewModel,
+                            onNavigateToUpcoming = {
+                                navController.navigate(AppDestinations.UpcomingPayments.route) {
+                                    launchSingleTop = true
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    restoreState = true
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
                 composable(AppDestinations.Transactions.route) {
-                    TransactionScreen(
-                        sharedViewModel,
-                        categoryViewModel,
-                        upcomingViewModel,
-                        onNavigateToUpcoming = {
-                            navController.navigate(AppDestinations.UpcomingPayments.route) {
-                                launchSingleTop = true
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                restoreState = true
+                    NavigationPage {
+                        TransactionScreen(
+                            sharedViewModel,
+                            categoryViewModel,
+                            upcomingViewModel,
+                            onNavigateToUpcoming = {
+                                navController.navigate(AppDestinations.UpcomingPayments.route) {
+                                    launchSingleTop = true
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    restoreState = true
+                                }
+                            },
+                            onNavigateToUnmatched = {
+                                navController.navigate(AppDestinations.UnmatchedReview.route) {
+                                    launchSingleTop = true
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    restoreState = true
+                                }
                             }
-                        },
-                        onNavigateToUnmatched = {
-                            navController.navigate(AppDestinations.UnmatchedReview.route) {
-                                launchSingleTop = true
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                restoreState = true
-                            }
-                        }
-                    )
+                        )
+                    }
                 }
                 composable(AppDestinations.Calendar.route) {
-                    val calendarViewModel: CalendarViewModel = viewModel(
-                        factory = CalendarViewModel.provideFactory(
-                            AppDatabase.getDatabase(context).transactionDao(),
-                            upcomingViewModel.upcoming
+                    NavigationPage {
+                        val calendarViewModel: CalendarViewModel = viewModel(
+                            factory = CalendarViewModel.provideFactory(
+                                AppDatabase.getDatabase(context).transactionDao(),
+                                upcomingViewModel.upcoming
+                            )
                         )
-                    )
-                    CalendarScreen(
-                        sharedViewModel,
-                        categoryViewModel,
-                        upcomingViewModel,
-                        calendarViewModel
-                    )
+                        CalendarScreen(
+                            sharedViewModel,
+                            categoryViewModel,
+                            upcomingViewModel,
+                            calendarViewModel
+                        )
+                    }
                 }
                 composable(AppDestinations.Analytics.route) {
-                    val analyticsViewModel: AnalyticsViewModel = viewModel(
-                        factory = AnalyticsViewModel.provideFactory(
-                            AppDatabase.getDatabase(context).transactionDao(),
+                    NavigationPage {
+                        val analyticsViewModel: AnalyticsViewModel = viewModel(
+                            factory = AnalyticsViewModel.provideFactory(
+                                AppDatabase.getDatabase(context).transactionDao(),
+                            )
                         )
-                    )
-                    AnalyticsScreen(categoryViewModel, analyticsViewModel)
+                        AnalyticsScreen(categoryViewModel, analyticsViewModel)
+                    }
                 }
                 composable(AppDestinations.Settings.route) {
-                    SettingsScreen(
-                        isDarkTheme = isDark,
-                        onToggleTheme = settingsViewModel::setDarkTheme,
-                        onFirstDayOfWeekChange = settingsViewModel::setFirstDayOfWeek,
-                        navController,
-                    )
+                    NavigationPage {
+                        SettingsScreen(
+                            isDarkTheme = isDark,
+                            onToggleTheme = settingsViewModel::setDarkTheme,
+                            onFirstDayOfWeekChange = settingsViewModel::setFirstDayOfWeek,
+                            navController,
+                        )
+                    }
                 }
                 composable(AppDestinations.NotificationsSettings.route) {
-                    NotificationsSettingsScreen(settingsViewModel)
+                    NavigationPage { NotificationsSettingsScreen(settingsViewModel) }
                 }
                 composable(AppDestinations.Categories.route) {
-                    CategoryManagementScreen(categoryViewModel)
+                    NavigationPage { CategoryManagementScreen(categoryViewModel) }
                 }
                 composable(AppDestinations.Export.route) {
-                    val exportViewModel: ExportViewModel = viewModel(
-                        factory = ExportViewModel.provideFactory(context)
-                    )
-                    ExportScreen(exportViewModel, categoryViewModel)
+                    NavigationPage {
+                        val exportViewModel: ExportViewModel = viewModel(
+                            factory = ExportViewModel.provideFactory(context)
+                        )
+                        ExportScreen(exportViewModel, categoryViewModel)
+                    }
                 }
                 composable(AppDestinations.UpcomingPayments.route) {
-                    UpcomingPaymentsScreen(upcomingViewModel, categoryViewModel)
+                    NavigationPage { UpcomingPaymentsScreen(upcomingViewModel, categoryViewModel) }
                 }
                 composable(AppDestinations.UnmatchedReview.route) {
-                    UnmatchedReviewScreen(sharedViewModel, categoryViewModel)
+                    NavigationPage { UnmatchedReviewScreen(sharedViewModel, categoryViewModel) }
                 }
                 composable(AppDestinations.SummaryReport.route) { entry ->
-                    val period = requireNotNull(entry.arguments?.getString("period"))
-                    val date = requireNotNull(entry.arguments?.getString("date"))
-                    val reportViewModel: SummaryReportViewModel = viewModel(
-                        key = "report:$period:$date",
-                        factory = SummaryReportViewModel.provideFactory(
-                            AppDatabase.getDatabase(context).transactionDao(), period, date
+                    NavigationPage {
+                        val period = requireNotNull(entry.arguments?.getString("period"))
+                        val date = requireNotNull(entry.arguments?.getString("date"))
+                        val reportViewModel: SummaryReportViewModel = viewModel(
+                            key = "report:$period:$date",
+                            factory = SummaryReportViewModel.provideFactory(
+                                AppDatabase.getDatabase(context).transactionDao(), period, date
+                            )
                         )
-                    )
-                    SummaryReportScreen(reportViewModel, categoryViewModel)
+                        SummaryReportScreen(reportViewModel, categoryViewModel)
+                    }
                 }
             }
 
@@ -303,6 +317,7 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                             )
                         }
                     }
+
                 },
                 title = {
                     Column {
@@ -365,6 +380,7 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                         }
                     }
                 }
+
             )
         }
 
@@ -427,5 +443,16 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                     .padding(bottom = if (isTabDestination) dockHeight else 16.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun NavigationPage(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        content()
     }
 }

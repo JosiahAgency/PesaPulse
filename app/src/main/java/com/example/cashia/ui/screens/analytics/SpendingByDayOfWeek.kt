@@ -3,13 +3,6 @@ package com.example.cashia.ui.screens.analytics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
 import java.time.DayOfWeek
@@ -57,7 +50,7 @@ fun SpendingByDayOfWeekCard(
     type: TransactionType
 ) {
     val accentColor = if (type == TransactionType.INCOME)
-        MaterialTheme.colorScheme.tertiary
+        LocalIncomeColor.current
     else
         MaterialTheme.colorScheme.error
 
@@ -117,7 +110,7 @@ fun SpendingByDayOfWeekCard(
                 }
             }
             AnimatedVisibility(
-                visible = !expanded,
+                visible = expanded,
                 enter = EnterTransition.None,
                 exit = ExitTransition.None
             ) {

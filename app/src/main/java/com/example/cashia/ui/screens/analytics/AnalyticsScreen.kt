@@ -40,6 +40,7 @@ import com.example.cashia.ui.reusedElements.EmptyStateMessage
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SelectableBox
 import com.example.cashia.ui.reusedElements.Subtitles
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.ui.theme.screenContentPadding
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
@@ -127,7 +128,12 @@ fun AnalyticsScreen(
                 item(key = "categories") { CategoryBreakdownCard(c, allCategories, haptic) }
                 if (c.type == TransactionType.EXPENSE && c.period.contains(LocalDate.now())) {
                     item(key = "burn") {
-                        BurnRateCard(c.transactions, c.period.start, c.period.end)
+                        BurnRateCard(
+                            c.transactions,
+                            c.period.start,
+                            c.period.end,
+                            budget = if (period.scope == TimeScope.MONTH) budget?.budget?.spendingCap else null
+                        )
                     }
                 }
                 item(key = "patterns") { PatternsSection(c, weekday, recurring, haptic) }
@@ -293,7 +299,7 @@ private fun SummaryCard(
                     change = summary?.incomeChange,
                     upIsGood = true,
                     comparisonLabel = comparisonLabel,
-                    color = colors.tertiary,
+                    color = LocalIncomeColor.current,
                     isSelected = selected == TransactionType.INCOME,
                     onClick = { PesaActions.playClick(haptic); onSelect(TransactionType.INCOME) }
                 )
@@ -301,7 +307,7 @@ private fun SummaryCard(
 
             if (summary != null) {
                 val net = summary.net
-                val netColor = if (net >= 0) colors.tertiary else colors.error
+                val netColor = if (net >= 0) LocalIncomeColor.current else colors.error
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -393,7 +399,7 @@ private fun DeltaLabel(change: Float?, upIsGood: Boolean, comparisonLabel: Strin
     }
     val color = when {
         pct == 0 -> colors.onSurfaceVariant
-        (change > 0) == upIsGood -> colors.tertiary
+        (change > 0) == upIsGood -> LocalIncomeColor.current
         else -> colors.error
     }
     Text(

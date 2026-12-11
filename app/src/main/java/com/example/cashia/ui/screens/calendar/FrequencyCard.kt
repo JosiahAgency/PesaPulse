@@ -28,6 +28,7 @@ import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.reusedElements.Subtitles
+import com.example.cashia.ui.theme.LocalIncomeColor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -77,7 +78,7 @@ fun TransactionFrequencyCard(
                         label = "Income Peak",
                         dateString = topIncome?.key?.toString(),
                         count = topIncome?.value?.size ?: 0,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = LocalIncomeColor.current,
                         icon = Icons.AutoMirrored.Filled.TrendingUp,
                     )
                     Box(

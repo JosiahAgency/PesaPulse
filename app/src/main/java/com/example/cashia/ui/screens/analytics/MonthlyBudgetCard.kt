@@ -19,6 +19,7 @@ import com.example.cashia.models.BudgetProgress
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.theme.CurrencyAmountStyle
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaTimeConfiguration
 import java.time.format.DateTimeFormatter
 
@@ -60,7 +61,7 @@ fun MonthlyBudgetCard(progress: BudgetProgress) {
                 amount = progress.netSaved,
                 targetLabel = "Savings goal",
                 target = progress.budget.savingsGoal,
-                accent = if (progress.netSaved < 0) colors.error else colors.tertiary
+                accent = if (progress.netSaved < 0) colors.error else LocalIncomeColor.current
             )
             AnalyticsSubtitle("Income minus spending")
 

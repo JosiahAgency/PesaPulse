@@ -39,6 +39,7 @@ import com.example.cashia.models.CategoryViewModel
 import com.example.cashia.models.ReportPeriod
 import com.example.cashia.models.SummaryReportUiState
 import com.example.cashia.models.SummaryReportViewModel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.ui.theme.screenContentPadding
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
@@ -176,7 +177,7 @@ private fun TotalsCard(state: SummaryReportUiState) {
                     PesaTimeConfiguration.formatCurrency(abs(state.net))
                 }",
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                color = if (state.net >= 0) MaterialTheme.colorScheme.primary
+                color = if (state.net >= 0) LocalIncomeColor.current
                 else MaterialTheme.colorScheme.error
             )
             Text(
@@ -194,7 +195,7 @@ private fun TotalsCard(state: SummaryReportUiState) {
                 AmountColumn(
                     label = "Income",
                     amount = state.income,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalIncomeColor.current,
                     modifier = Modifier.weight(1f)
                 )
                 AmountColumn(
@@ -245,7 +246,8 @@ private fun ComparisonCard(state: SummaryReportUiState) {
         ) {
             Text(
                 text = "vs ${state.prevLabel}",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             DeltaRow("Income", state.income, state.prevIncome, higherIsBetter = true)
             DeltaRow("Expenses", state.expenses, state.prevExpenses, higherIsBetter = false)
@@ -272,7 +274,7 @@ private fun DeltaRow(label: String, current: Double, previous: Double, higherIsB
                 pct?.let { append(" (${"%.0f".format(abs(it))}%)") }
             },
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (improved) MaterialTheme.colorScheme.primary
+            color = if (improved) LocalIncomeColor.current
             else MaterialTheme.colorScheme.error
         )
     }

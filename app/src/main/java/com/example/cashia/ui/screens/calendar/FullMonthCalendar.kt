@@ -46,6 +46,7 @@ import com.example.cashia.ui.reusedElements.InfinitePager
 import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.reusedElements.rememberInfinitePagerState
 import com.example.cashia.ui.reusedElements.Subtitles
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaTimeConfiguration
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -246,7 +247,7 @@ fun FullMonthCalendar(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LegendItem(colorScheme.tertiary, "Income")
+                LegendItem(LocalIncomeColor.current, "Income")
                 Spacer(Modifier.width(16.dp))
                 LegendItem(colorScheme.error, "Expense")
                 Spacer(Modifier.width(16.dp))

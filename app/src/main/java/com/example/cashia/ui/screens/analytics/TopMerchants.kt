@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
 
@@ -55,7 +56,7 @@ fun TopMerchantsCard(
     type: TransactionType
 ) {
     val accentColor = if (type == TransactionType.INCOME)
-        MaterialTheme.colorScheme.tertiary
+        LocalIncomeColor.current
     else
         MaterialTheme.colorScheme.error
 

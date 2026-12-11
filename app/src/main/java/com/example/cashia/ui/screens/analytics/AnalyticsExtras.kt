@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,8 +47,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
@@ -67,6 +70,9 @@ import com.example.cashia.models.TrendBucket
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.reusedElements.SelectableBox
+import com.example.cashia.ui.theme.LocalIncomeColor
+import com.example.cashia.ui.theme.OnTrackGreen
+import com.example.cashia.ui.theme.WarningOrange
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.RecurringMerchant
 import com.example.cashia.utility.TransactionType
@@ -82,6 +88,22 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 // ── 1. Weekday spend heatmap ──────────────────────────────────────────────
+private fun heatColor(t: Float): Color = when {
+    t < 0.5f -> lerp(Color(0xFF00B4D8), Color(0xFFFFD166), t / 0.5f)
+    else -> lerp(Color(0xFFFFD166), Color(0xFFFA8231), (t - 0.5f) / 0.5f)
+}
+
+private data class DaySession(val label: String, val hours: IntRange, val color: Color)
+
+private val DaySessions = listOf(
+    DaySession("Dawn 🌙", 0..5, Color(0xFF9B5DE5)),
+    DaySession("Morning ☀️", 6..11, Color(0xFFFFD166)),
+    DaySession("Afternoon 🌤", 12..16, Color(0xFF06D6A0)),
+    DaySession("Evening 🌆", 17..20, Color(0xFF118AB2)),
+    DaySession("Night 🌛", 21..23, Color(0xFF6C63FF)),
+)
+
+private fun sessionColor(hour: Int) = DaySessions.first { hour in it.hours }.color
 
 @Composable
 fun WeekdaySpendCard(
@@ -122,10 +144,8 @@ fun WeekdaySpendCard(
                     pattern.forEach { p ->
                         val ratio = (p.avgAmount / max).toFloat()
                         val isPeak = p.day == peakDay?.day
-                        val barColor = if (isPeak)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        val barColor =
+                            if (isPeak) MaterialTheme.colorScheme.error else heatColor(ratio)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -140,7 +160,7 @@ fun WeekdaySpendCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isPeak) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isPeak)
-                                    MaterialTheme.colorScheme.primary
+                                    barColor
                                 else
                                     MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.width(32.dp)
@@ -150,16 +170,22 @@ fun WeekdaySpendCard(
                                     .weight(1f)
                                     .height(22.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                    )
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxHeight()
                                         .fillMaxWidth(ratio)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(barColor)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    barColor.copy(
+                                                        alpha = 0.55f
+                                                    ), barColor
+                                                )
+                                            )
+                                        )
                                 )
                                 if (isPeak) {
                                     Text(
@@ -168,7 +194,7 @@ fun WeekdaySpendCard(
                                             .align(Alignment.CenterEnd)
                                             .padding(end = 6.dp),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = Color.White.copy(alpha = 0.9f),
                                         fontSize = 9.sp
                                     )
                                 }
@@ -178,7 +204,7 @@ fun WeekdaySpendCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isPeak) FontWeight.Black else FontWeight.Normal,
                                 color = if (isPeak)
-                                    MaterialTheme.colorScheme.primary
+                                    barColor
                                 else
                                     MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.width(40.dp)
@@ -190,7 +216,7 @@ fun WeekdaySpendCard(
                         Spacer(Modifier.height(2.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            color = Color.Transparent,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -207,7 +233,7 @@ fun WeekdaySpendCard(
                                 }",
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     }
@@ -228,7 +254,7 @@ fun RecurringMerchantsCard(
 
     var expanded by remember { mutableStateOf(true) }
     val accentColor = if (type == "expense") MaterialTheme.colorScheme.error
-    else MaterialTheme.colorScheme.tertiary
+    else LocalIncomeColor.current
 
     GlassySurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -259,10 +285,11 @@ fun RecurringMerchantsCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AnalyticsSubtitle("Merchants you pay in multiple months")
-                    merchants.forEach { m ->
+                    merchants.forEachIndexed { i, m ->
+                        val tint = CategoryPalette[i % CategoryPalette.size]
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = accentColor.copy(alpha = 0.06f),
+                            color = tint.copy(alpha = 0.06f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -277,14 +304,14 @@ fun RecurringMerchantsCard(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(accentColor.copy(alpha = 0.12f)),
+                                        .background(tint.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         m.recipient.take(1).uppercase(),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Black,
-                                        color = accentColor
+                                        color = tint
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -309,7 +336,7 @@ fun RecurringMerchantsCard(
                                         PesaTimeConfiguration.formatCurrency(m.avgAmount),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Black,
-                                        color = accentColor
+                                        color = tint
                                     )
                                     AnalyticsSubtitle("avg / occurrence")
                                 }
@@ -334,15 +361,6 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
         pattern.maxOfOrNull { it.txCount }?.coerceAtLeast(1) ?: 1
     }
     var expanded by remember { mutableStateOf(true) }
-
-    // Group into sessions
-    val sessions = listOf(
-        "Dawn 🌙" to (0..5),
-        "Morning ☀️" to (6..11),
-        "Afternoon 🌤" to (12..16),
-        "Evening 🌆" to (17..20),
-        "Night 🌛" to (21..23)
-    )
 
     GlassySurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -380,13 +398,7 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
                     ) {
                         pattern.forEach { hp ->
                             val ratio = hp.txCount.toFloat() / maxCount
-                            val barColor = when (hp.hour) {
-                                in 6..11 -> Color(0xFFFFD166)
-                                in 12..16 -> Color(0xFF06D6A0)
-                                in 17..20 -> Color(0xFF118AB2)
-                                in 21..23 -> Color(0xFF6C63FF)
-                                else -> Color(0xFF9B5DE5)
-                            }
+                            val barColor = sessionColor(hp.hour)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -412,8 +424,8 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
                     Spacer(Modifier.height(4.dp))
 
                     // Session summary chips
-                    sessions.forEach { (label, range) ->
-                        val sessionTxs = pattern.filter { it.hour in range }
+                    DaySessions.forEach { s ->
+                        val sessionTxs = pattern.filter { it.hour in s.hours }
                         val count = sessionTxs.sumOf { it.txCount }
                         val total = sessionTxs.sumOf { it.totalAmount }
                         if (count == 0) return@forEach
@@ -423,15 +435,26 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(s.color)
+                                )
+                                Text(
+                                    s.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    color = s.color.copy(alpha = 0.15f),
                                 ) {
                                     Text(
                                         "$count txn",
@@ -440,14 +463,14 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
                                             vertical = 2.dp
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = s.color
                                     )
                                 }
                                 Text(
                                     PesaTimeConfiguration.formatCurrency(total),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = s.color
                                 )
                             }
                         }
@@ -464,7 +487,8 @@ fun TimeOfDayCard(transactions: List<MpesaTransactions>, type: String) {
 fun BurnRateCard(
     transactions: List<MpesaTransactions>,
     startDate: LocalDate,
-    endDate: LocalDate
+    endDate: LocalDate,
+    budget: Double? = null,
 ) {
     val today = LocalDate.now()
     val totalDays = remember(startDate, endDate) {
@@ -482,7 +506,7 @@ fun BurnRateCard(
                         !LocalDate.parse(it.date).isBefore(startDate) &&
                         !LocalDate.parse(it.date).isAfter(endDate)
             }
-            .sumOf { it.amount }
+            .sumOf { it.amount + it.knownFees }
     }
 
     if (totalSpend == 0.0) return
@@ -491,14 +515,19 @@ fun BurnRateCard(
     val projectedTotal = dailyRate * totalDays
     val remainingDays = (totalDays - elapsedDays).coerceAtLeast(0)
     val burnProgress = (elapsedDays.toFloat() / totalDays).coerceIn(0f, 1f)
-    val spendProgress = (totalSpend / projectedTotal).toFloat().coerceIn(0f, 1f)
+    val pace = budget?.takeIf { it > 0 }?.let { (projectedTotal / it).toFloat() }
+    val spendFraction = budget?.takeIf { it > 0 }
+        ?.let { (totalSpend / it).toFloat().coerceIn(0f, 1f) } ?: burnProgress
     val colorScheme = MaterialTheme.colorScheme
 
+
     val burnColor = when {
-        spendProgress > 0.85f -> colorScheme.error
-        spendProgress > 0.6f -> Color(0xFFFA8231)
-        else -> colorScheme.tertiary
+        pace == null -> colorScheme.primary
+        pace > 1f -> colorScheme.error
+        pace > 0.85f -> WarningOrange
+        else -> OnTrackGreen
     }
+
 
     var expanded by remember { mutableStateOf(true) }
 
@@ -536,7 +565,7 @@ fun BurnRateCard(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AnalyticsSubtitle("Period progress")
+                            AnalyticsSubtitle(if (pace != null) "Spend vs Budget" else "Period progress")
                             AnalyticsSubtitle("Day $elapsedDays of $totalDays")
                         }
                         Box(
@@ -544,14 +573,29 @@ fun BurnRateCard(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(CircleShape)
-                                .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .background(burnColor.copy(alpha = 0.15f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
-                                    .fillMaxWidth(burnProgress)
+                                    .fillMaxWidth(spendFraction)
                                     .clip(CircleShape)
-                                    .background(colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                burnColor.copy(alpha = 0.6f),
+                                                burnColor
+                                            )
+                                        )
+                                    )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(burnProgress)
+                                    .wrapContentWidth(Alignment.End)
+                                    .width(2.dp)
+                                    .background(colorScheme.onSurface.copy(alpha = 0.5f))
                             )
                         }
                     }
@@ -564,7 +608,7 @@ fun BurnRateCard(
                         BurnStatChip(
                             label = "Daily avg",
                             value = PesaTimeConfiguration.formatCurrency(dailyRate),
-                            color = burnColor,
+                            color = colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         BurnStatChip(
@@ -576,8 +620,8 @@ fun BurnRateCard(
                         BurnStatChip(
                             label = "Days left",
                             value = "$remainingDays",
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
+                            color = colorScheme.tertiary,
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
@@ -589,7 +633,7 @@ fun BurnRateCard(
                             )
                         } total."
 
-                        spendProgress > 0.85f ->
+                        pace != null && pace > 1f ->
                             "⚠️ High burn rate — at this pace you'll spend ${
                                 PesaTimeConfiguration.formatCurrency(
                                     projectedTotal
@@ -605,7 +649,7 @@ fun BurnRateCard(
                     }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = burnColor.copy(alpha = 0.08f),
+                        color = Color.Transparent,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -625,7 +669,7 @@ fun BurnRateCard(
 private fun BurnStatChip(label: String, value: String, color: Color, modifier: Modifier) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        color = color.copy(alpha = 0.10f),
         modifier = modifier
     ) {
         Column(
@@ -657,7 +701,7 @@ private fun BurnStatChip(label: String, value: String, color: Color, modifier: M
 fun TrendCard(content: AnalyticsContent) {
     val colors = MaterialTheme.colorScheme
     val type = content.type
-    val accent = if (type == TransactionType.EXPENSE) colors.error else colors.tertiary
+    val accent = if (type == TransactionType.EXPENSE) colors.error else LocalIncomeColor.current
     val unit = if (content.monthlyBuckets) "month" else "day"
 
     var selected by remember(content.period, type) { mutableIntStateOf(-1) }

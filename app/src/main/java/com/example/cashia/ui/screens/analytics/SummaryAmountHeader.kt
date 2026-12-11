@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.TransactionType
@@ -46,7 +47,7 @@ fun SummaryAmountHeader(
     previousPeriodAmount: Double
 ) {
     val color = if (type == TransactionType.INCOME)
-        MaterialTheme.colorScheme.tertiary
+        LocalIncomeColor.current
     else
         MaterialTheme.colorScheme.error
 

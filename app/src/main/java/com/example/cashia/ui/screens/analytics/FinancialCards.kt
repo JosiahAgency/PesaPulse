@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
 import java.time.LocalDate
@@ -70,7 +71,7 @@ fun FinancialOverviewCards(
                 "Income",
                 monthlyIncome,
                 Icons.AutoMirrored.Filled.TrendingUp,
-                MaterialTheme.colorScheme.tertiary,
+                LocalIncomeColor.current,
                 selectedFilter == TransactionType.INCOME,
                 { onFilterChange(TransactionType.INCOME) }
             )
@@ -92,7 +93,7 @@ fun FinancialOverviewCards(
                 "Net",
                 monthlyNetFlow,
                 if (monthlyNetFlow >= 0) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                if (monthlyNetFlow >= 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                if (monthlyNetFlow >= 0) LocalIncomeColor.current else MaterialTheme.colorScheme.error,
                 selectedFilter == TransactionType.ALL,
                 { onFilterChange(TransactionType.ALL) }
             )
