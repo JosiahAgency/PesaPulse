@@ -82,7 +82,7 @@ fun SummaryReportScreen(
             item(key = "unknown_fees") {
                 Text(
                     "Totals exclude unknown fees and may understate spending.",
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
