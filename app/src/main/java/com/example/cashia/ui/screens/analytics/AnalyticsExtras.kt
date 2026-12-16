@@ -248,13 +248,10 @@ fun WeekdaySpendCard(
 @Composable
 fun RecurringMerchantsCard(
     merchants: List<RecurringMerchant>,
-    type: String
 ) {
     if (merchants.isEmpty()) return
 
     var expanded by remember { mutableStateOf(true) }
-    val accentColor = if (type == "expense") MaterialTheme.colorScheme.error
-    else LocalIncomeColor.current
 
     GlassySurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -1055,7 +1052,7 @@ fun PatternsSection(
                         AnalyticsSubtitle("No payments repeat across multiple months in this period.")
                     }
                 }
-            } else RecurringMerchantsCard(recurring, typeKey)
+            } else RecurringMerchantsCard(recurring)
         }
     }
 }
