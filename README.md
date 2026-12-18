@@ -1,4 +1,4 @@
-# Cashia (PesaPulse) 💸📊
+# PesaPulse 💸📊
 
 <p align="center">
   <img src="app/src/main/pesapulse_logo-playstore.png" alt="PesaPulse logo" width="140" />
@@ -151,7 +151,7 @@ app/src/main/java/com/example/cashia/
 
 ## ⚠️ Disclaimer
 
-Cashia/PesaPulse is an independent app and is not affiliated with Safaricom or M-PESA.
+PesaPulse is an independent app and is not affiliated with Safaricom or M-PESA.
 
 ## 📄 Licence
 
