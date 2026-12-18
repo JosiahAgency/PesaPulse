@@ -72,8 +72,8 @@ val DarkColorScheme = darkColorScheme(
 val WidgetBackground = Color(0xFF0B1324)
 val WidgetCard = Color(0xFF15223B)
 
-val IncomeGreenLight = Color(0xFF034E27)
-val IncomeGreenDark = Color(0xFF034E27)
+val IncomeGreenLight = Color(0xFF0B8F4A)
+val IncomeGreenDark = Color(0xFF3DDC84)
 
 val LocalIncomeColor = staticCompositionLocalOf { IncomeGreenLight }
 

@@ -182,9 +182,17 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                             onNavigateToUpcoming = {
                                 navController.navigate(AppDestinations.UpcomingPayments.route) {
                                     launchSingleTop = true
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        saveState = true
+                                    }
                                     restoreState = true
                                 }
+                            },
+                            onNavigateToTodaySummary = {
+                                val route = AppDestinations.SummaryReport.route
+                                    .replace("{period}", "day")
+                                    .replace("{date}", LocalDate.now().toString())
+                                navController.navigate(route) { launchSingleTop = true }
                             }
                         )
                     }
@@ -198,14 +206,18 @@ fun PesaPulseApp(notificationRoute: String? = null, onNotificationConsumed: () -
                             onNavigateToUpcoming = {
                                 navController.navigate(AppDestinations.UpcomingPayments.route) {
                                     launchSingleTop = true
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        saveState = true
+                                    }
                                     restoreState = true
                                 }
                             },
                             onNavigateToUnmatched = {
                                 navController.navigate(AppDestinations.UnmatchedReview.route) {
                                     launchSingleTop = true
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        saveState = true
+                                    }
                                     restoreState = true
                                 }
                             }
