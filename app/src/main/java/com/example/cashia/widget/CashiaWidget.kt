@@ -31,11 +31,13 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.unit.ColorProvider
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.example.cashia.AppDatabase
 import com.example.cashia.MainActivity
+import com.example.cashia.ui.theme.IncomeGreenDark
 import com.example.cashia.ui.theme.WidgetBackground
 import com.example.cashia.ui.theme.WidgetCard
 import com.example.cashia.utility.PesaTimeConfiguration
@@ -287,6 +289,10 @@ class CashiaWidget : GlanceAppWidget() {
         modifier: GlanceModifier,
         sign: String = ""
     ) {
+        val amountStyle = TextStyle(
+            fontSize = TextUnit(10f, TextUnitType.Sp),
+            fontWeight = FontWeight.Bold
+        )
         Column(
             modifier = modifier.background(WidgetCard).cornerRadius(10.dp)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -301,10 +307,11 @@ class CashiaWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(4.dp))
             Text(
                 text = "$sign${compactAmount(amount)}",
-                style = TextStyle(
-                    fontSize = TextUnit(10f, TextUnitType.Sp),
-                    fontWeight = FontWeight.Bold
-                )
+                style = if (label == "Income" || (label == "Net" && sign == "+")) {
+                    amountStyle.copy(color = ColorProvider(IncomeGreenDark))
+                } else {
+                    amountStyle
+                }
             )
         }
     }

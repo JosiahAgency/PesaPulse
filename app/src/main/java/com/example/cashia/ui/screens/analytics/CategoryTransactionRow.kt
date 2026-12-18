@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.screens.allTransactions.TransactionDetailDialog
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import java.time.LocalDate
@@ -81,7 +82,7 @@ fun CategoryTransactionRow(tx: MpesaTransactions, accentColor: Color, haptic: Ha
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Black,
             color = if (tx.type == "income")
-                MaterialTheme.colorScheme.tertiary
+                LocalIncomeColor.current
             else
                 MaterialTheme.colorScheme.error
         )

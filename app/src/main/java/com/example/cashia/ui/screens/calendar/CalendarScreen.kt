@@ -3,6 +3,8 @@ package com.example.cashia.ui.screens.calendar
 import android.os.Build
 import androidx.annotation.RequiresExtension
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -182,8 +184,8 @@ fun CalendarScreen(
         val showFab = calendarState.selectedDate != today || !calendarState.filterByDay
         AnimatedVisibility(
             visible = showFab,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(150)),
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp)

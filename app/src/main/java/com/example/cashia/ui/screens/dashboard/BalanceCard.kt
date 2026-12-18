@@ -1,6 +1,5 @@
 package com.example.cashia.ui.screens.dashboard
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,12 +57,9 @@ fun BalanceHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Crossfade(
-                    targetState = if (isLoading) BalanceDisplay.LOADING
-                    else if (isVisible) BalanceDisplay.AMOUNT else BalanceDisplay.HIDDEN,
-                    label = "balance_visibility"
-                ) { display ->
-                    when (display) {
+                val display = if (isLoading) BalanceDisplay.LOADING
+                    else if (isVisible) BalanceDisplay.AMOUNT else BalanceDisplay.HIDDEN
+                when (display) {
                         // Matches the spinner the transaction list below shows while Room's
                         // first emission is still pending — "Unknown" now means "loaded, but
                         // no balance in the SMS", never "still loading".
@@ -83,7 +79,6 @@ fun BalanceHeroCard(
                                 letterSpacing = 0.5.sp
                             ).merge(CurrencyAmountStyle)
                         )
-                    }
                 }
                 IconButton(onClick = onToggleVisibility) {
                     Icon(

@@ -10,17 +10,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun GlassySurface(modifier: Modifier = Modifier, glow: Boolean = false, content: @Composable () -> Unit) {
+fun GlassySurface(
+    modifier: Modifier = Modifier,
+    glow: Boolean = false,
+    content: @Composable () -> Unit
+) {
     val colorScheme = MaterialTheme.colorScheme
-    val glassAlpha = if (colorScheme.background.luminance() > 0.5f) 0.95f else 0.8f
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = colorScheme.surface.copy(alpha = glassAlpha),
+        color = colorScheme.background,
         border = BorderStroke(0.5.dp, colorScheme.onSurface.copy(alpha = 0.08f)),
     ) {
         if (glow) {

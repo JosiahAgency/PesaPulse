@@ -1,15 +1,17 @@
 package com.example.cashia.utility
 
+import android.content.ClipData
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.ClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
 import androidx.core.content.edit
 import com.example.cashia.ui.navigation.AppDestinations
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,16 +43,19 @@ object PesaActions {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
-    fun copyToClipboard(
+    suspend fun copyToClipboard(
         context: Context,
-        clipboard: ClipboardManager,
+        clipboard: Clipboard,
         haptic: HapticFeedback,
         label: String,
         value: String
     ) {
-        clipboard.setText(AnnotatedString(value))
+        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, value)))
         playSuccess(haptic)
-        Toast.makeText(context, "$label Copied", Toast.LENGTH_SHORT).show()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+        }
+
     }
 }
 
@@ -111,64 +116,6 @@ object PesaTimeConfiguration {
             putInt("reminder_minute", minute)
         }
     }
-
-//    var dailyDigestHour: Int
-//        get() = prefs.getInt("daily_digest_hour", reminderHour)
-//        set(v) {
-//            prefs.edit { putInt("daily_digest_hour", v) }
-//        }
-//
-//    var dailyDigestMinute: Int
-//        get() = prefs.getInt("daily_digest_minute", reminderMinute)
-//        set(v) {
-//            prefs.edit { putInt("daily_digest_minute", v) }
-//        }
-
-//    fun saveDailyDigestTime(hour: Int, minute: Int) {
-//        dailyDigestHour = hour
-//        dailyDigestMinute = minute
-//    }
-
-//    var monthlySummaryDayOfMonth: Int
-//        get() = prefs.getInt("monthly_summary_day", 1).coerceIn(1, 28)
-//        set(v) {
-//            prefs.edit { putInt("monthly_summary_day", v.coerceIn(1, 28)) }
-//        }
-//
-//    var monthlySummaryHour: Int
-//        get() = prefs.getInt("monthly_summary_hour", 9)
-//        set(v) {
-//            prefs.edit { putInt("monthly_summary_hour", v) }
-//        }
-//
-//    var monthlySummaryMinute: Int
-//        get() = prefs.getInt("monthly_summary_minute", 0)
-//        set(v) {
-//            prefs.edit { putInt("monthly_summary_minute", v) }
-//        }
-
-//    fun saveMonthlySummarySchedule(dayOfMonth: Int, hour: Int, minute: Int) {
-//        monthlySummaryDayOfMonth = dayOfMonth
-//        monthlySummaryHour = hour
-//        monthlySummaryMinute = minute
-//    }
-
-//    var upcomingReminderHour: Int
-//        get() = prefs.getInt("upcoming_reminder_hour", (reminderHour - 1).coerceAtLeast(0))
-//        set(v) {
-//            prefs.edit { putInt("upcoming_reminder_hour", v) }
-//        }
-//
-//    var upcomingReminderMinute: Int
-//        get() = prefs.getInt("upcoming_reminder_minute", reminderMinute)
-//        set(v) {
-//            prefs.edit { putInt("upcoming_reminder_minute", v) }
-//        }
-
-//    fun saveUpcomingReminderTime(hour: Int, minute: Int) {
-//        upcomingReminderHour = hour
-//        upcomingReminderMinute = minute
-//    }
 
     var isDailyDigestEnabled: Boolean
         get() = prefs.getBoolean("daily_digest_enabled", true)
@@ -438,7 +385,7 @@ object PesaTimeConfiguration {
     fun getAppVersion(context: Context): String {
         return try {
             val packageInfo =
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     context.packageManager.getPackageInfo(
                         context.packageName,
                         android.content.pm.PackageManager.PackageInfoFlags.of(0)

@@ -35,8 +35,8 @@ import com.example.cashia.models.TransactionsViewModel
 import com.example.cashia.models.UpcomingStatus
 import com.example.cashia.models.UpcomingViewModel
 import com.example.cashia.ui.reusedElements.EmptyStateMessage
-import com.example.cashia.ui.reusedElements.rememberCategoryIndex
 import com.example.cashia.ui.reusedElements.SectionLabel
+import com.example.cashia.ui.reusedElements.rememberCategoryIndex
 import com.example.cashia.ui.screens.WeeklyCalendar
 import com.example.cashia.ui.screens.allTransactions.TransactionItem
 import com.example.cashia.ui.screens.upcomingTransactions.UpcomingTransactionSheet
@@ -54,6 +54,7 @@ fun DashboardScreen(
     upcomingViewModel: UpcomingViewModel,
     dashboardViewModel: DashboardViewModel,
     onNavigateToUpcoming: () -> Unit = {},
+    onNavigateToTodaySummary: () -> Unit = {},
 ) {
     val selectedDate by dashboardViewModel.selectedDate.collectAsStateWithLifecycle()
     val selectedScope by dashboardViewModel.scope.collectAsStateWithLifecycle()
@@ -131,6 +132,12 @@ fun DashboardScreen(
                     unknownFeeCount = dashboardState.unknownFeeCount,
                 )
             }
+            item(key = "today-summary") {
+                TodaySummaryButton(onClick = {
+                    PesaActions.playClick(hapticFeedback)
+                    onNavigateToTodaySummary()
+                })
+            }
             syncError?.let { message ->
                 item(key = "sync-error") {
                     SyncErrorBanner(
@@ -143,8 +150,6 @@ fun DashboardScreen(
                     )
                 }
             }
-            // Kept directly under the balance: at the foot of the list a long period of
-            // transactions could push it off-screen entirely.
             if (dueSoon.isNotEmpty()) {
                 item(key = "due-soon") {
                     DueSoonBanner(dueSoon = dueSoon, onClick = onNavigateToUpcoming)

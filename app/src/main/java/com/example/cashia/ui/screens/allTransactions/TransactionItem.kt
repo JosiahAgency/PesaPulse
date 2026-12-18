@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,9 +50,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -67,9 +67,11 @@ import com.example.cashia.models.UpcomingViewModel
 import com.example.cashia.ui.reusedElements.CategoryIndex
 import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.ui.screens.category.CategoryPickerSheet
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
 import com.example.cashia.utility.formatAmount
+import kotlinx.coroutines.launch
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry point
@@ -119,10 +121,11 @@ private fun ReversalPairItem(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val colorScheme = MaterialTheme.colorScheme
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val accentColor = colorScheme.tertiary
+    val accentColor = LocalIncomeColor.current
 
     val glassAlpha = remember(colorScheme.background) {
         if (colorScheme.background.luminance() > 0.5f) 0.6f else 0.4f
@@ -279,10 +282,13 @@ private fun ReversalPairItem(
                                 icon = Icons.Rounded.ContentCopy,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                PesaActions.copyToClipboard(
-                                    context, clipboard, hapticFeedback,
-                                    "Reversal Reference", reference
-                                )
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context, clipboard, hapticFeedback,
+                                        "Reversal Reference", reference
+                                    )
+                                }
+
                             }
                         }
                         originalTx?.reference?.let { reference ->
@@ -291,10 +297,12 @@ private fun ReversalPairItem(
                                 icon = Icons.Rounded.ContentCopy,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                PesaActions.copyToClipboard(
-                                    context, clipboard, hapticFeedback,
-                                    "Original Reference", reference
-                                )
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context, clipboard, hapticFeedback,
+                                        "Original Reference", reference
+                                    )
+                                }
                             }
                         }
                     }
@@ -320,6 +328,8 @@ private fun NormalTransactionItem(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var currentCategoryId by remember(tx.id) { mutableStateOf(tx.category) }
+    val scope = rememberCoroutineScope()
+
 
     val resolvedCategory = remember(currentCategoryId, categories) {
         categories.resolve(currentCategoryId)
@@ -356,14 +366,15 @@ private fun NormalTransactionItem(
         if (colorScheme.background.luminance() > 0.5f) 0.6f else 0.4f
     }
 
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val context = LocalContext.current
+    val incomeColor = LocalIncomeColor.current
 
     // [OPT] accentColor depends on three cheap booleans; memoize so copy() isn't called
     //        on every recomposition when nothing relevant has changed
-    val accentColor = remember(isIncome, isExpense, wasReversed, colorScheme) {
+    val accentColor = remember(isIncome, isExpense, wasReversed, colorScheme, incomeColor) {
         val raw = when {
-            isIncome -> colorScheme.tertiary
+            isIncome -> incomeColor
             isExpense -> colorScheme.error
             else -> colorScheme.onSurfaceVariant
         }
@@ -385,9 +396,11 @@ private fun NormalTransactionItem(
                     onLongPress = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         tx.reference?.let { reference ->
-                            PesaActions.copyToClipboard(
-                                context, clipboard, hapticFeedback, "Reference", reference
-                            )
+                            scope.launch {
+                                PesaActions.copyToClipboard(
+                                    context, clipboard, hapticFeedback, "Reference", reference
+                                )
+                            }
                         } ?: run { expanded = true }
                     }
                 )
@@ -553,9 +566,11 @@ private fun NormalTransactionItem(
                                 icon = Icons.Rounded.ContentCopy,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                PesaActions.copyToClipboard(
-                                    context, clipboard, hapticFeedback, "Reference", reference
-                                )
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context, clipboard, hapticFeedback, "Reference", reference
+                                    )
+                                }
                             }
                         }
                         QuickActionChip(
@@ -566,7 +581,15 @@ private fun NormalTransactionItem(
                             hapticFeedback.performHapticFeedback(
                                 HapticFeedbackType.TextHandleMove
                             )
-                            clipboard.setText(AnnotatedString(formattedAmount))
+                            scope.launch {
+                                PesaActions.copyToClipboard(
+                                    context,
+                                    clipboard,
+                                    hapticFeedback,
+                                    "formattedAmount",
+                                    formattedAmount
+                                )
+                            }
                         }
                         tx.recipientPhone?.takeIf { !it.contains("*") }?.let { phone ->
                             QuickActionChip(
@@ -574,10 +597,15 @@ private fun NormalTransactionItem(
                                 icon = Icons.Rounded.Phone,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                hapticFeedback.performHapticFeedback(
-                                    HapticFeedbackType.TextHandleMove
-                                )
-                                clipboard.setText(AnnotatedString(phone))
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context,
+                                        clipboard,
+                                        hapticFeedback,
+                                        "Phone",
+                                        phone
+                                    )
+                                }
                             }
                         }
                         QuickActionChip(

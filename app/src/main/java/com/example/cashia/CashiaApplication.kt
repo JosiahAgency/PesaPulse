@@ -15,15 +15,16 @@ import kotlinx.coroutines.launch
  *
  * WorkManager, [com.example.cashia.utility.SmsMessageReceiver], and other background
  * components can revive this app's process with no Activity ever created. Previously
- * [PesaTimeConfiguration] was only initialized from `MainActivity.onCreate`/`BootReceiver`,
+ * [PesaTimeConfiguration] was only initialised from `MainActivity.onCreate`/`BootReceiver`,
  * so a fresh process crashed the moment a background Worker tried to read a setting
  * (`lateinit property prefs has not been initialized`) — silently killing the
  * self-chaining reminder loop until the user next opened the app. `Application.onCreate()`
- * is guaranteed to run before any other component in the process, so initializing here
+ * is guaranteed to run before any other component in the process, so initialising here
  * fixes reminders "going quiet" after a day of not opening the app.
  */
+private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
 class CashiaApplication : Application() {
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()

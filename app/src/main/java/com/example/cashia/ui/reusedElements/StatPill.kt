@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.cashia.ui.theme.CurrencyAmountStyle
+import com.example.cashia.ui.theme.LocalIncomeColor
 
 enum class StatPillTone { INCOME, EXPENSE, NEUTRAL }
 
@@ -40,7 +41,7 @@ fun StatPill(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val toneColor = when (tone) {
-        StatPillTone.INCOME -> colorScheme.tertiary
+        StatPillTone.INCOME -> LocalIncomeColor.current
         StatPillTone.EXPENSE -> colorScheme.error
         StatPillTone.NEUTRAL -> colorScheme.primary
     }

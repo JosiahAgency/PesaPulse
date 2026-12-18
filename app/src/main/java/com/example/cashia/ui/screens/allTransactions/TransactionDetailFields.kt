@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cashia.models.MpesaTransactions
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.PesaTimeConfiguration
 
 /**
@@ -87,7 +88,7 @@ fun TransactionDetailFields(
             Text(
                 "REVERSAL",
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
-                color = colorScheme.tertiary.copy(alpha = 0.6f),
+                color = LocalIncomeColor.current.copy(alpha = 0.6f),
                 fontWeight = FontWeight.Bold
             )
             InlineDetailRow(

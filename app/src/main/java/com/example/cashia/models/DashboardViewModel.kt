@@ -46,7 +46,8 @@ data class DashboardState(
     val hasLoaded: Boolean = false,
 )
 
-/** "Pace this month" against the user's saved monthly target for the current month. */data class MonthPaceState(
+/** "Pace this month" against the user's saved monthly target for the current month. */
+data class MonthPaceState(
     val hasTarget: Boolean = false,
     val targetAmount: Double = 0.0,
     val spentAmount: Double = 0.0,

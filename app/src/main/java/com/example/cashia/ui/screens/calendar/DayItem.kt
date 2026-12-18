@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.cashia.daos.DayTotalsRow
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.ui.theme.primaryGradient
 import com.example.cashia.utility.formatAmount
 import java.time.LocalDate
@@ -137,7 +138,7 @@ fun CalendarDayItem(
                     modifier = Modifier.height(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (hasIncome) IndicatorDot(if (isSelected) Color.White else MaterialTheme.colorScheme.tertiary)
+                    if (hasIncome) IndicatorDot(if (isSelected) Color.White else LocalIncomeColor.current)
                     if (hasExpense) IndicatorDot(if (isSelected) Color.White.copy(alpha = 0.6f) else MaterialTheme.colorScheme.error)
                     if (hasUpcoming) {
                         val dotSize = if (!hasIncome && !hasExpense) 4.dp else 3.dp
@@ -201,7 +202,7 @@ private fun DayTotalsPreview(
                     color = colorScheme.onSurfaceVariant
                 )
                 if (totals.income > 0.0) {
-                    PreviewAmountRow("In", totals.income, colorScheme.tertiary)
+                    PreviewAmountRow("In", totals.income, LocalIncomeColor.current)
                 }
                 if (totals.expense > 0.0) {
                     PreviewAmountRow("Out", totals.expense, colorScheme.error)

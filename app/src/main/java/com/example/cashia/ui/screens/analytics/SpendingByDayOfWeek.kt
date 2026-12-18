@@ -1,13 +1,8 @@
 package com.example.cashia.ui.screens.analytics
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.cashia.models.MpesaTransactions
 import com.example.cashia.ui.reusedElements.GlassySurface
 import com.example.cashia.ui.reusedElements.SectionLabel
-import com.example.cashia.ui.reusedElements.Subtitles
+import com.example.cashia.ui.theme.LocalIncomeColor
 import com.example.cashia.utility.TransactionType
 import com.example.cashia.utility.formatCompactAmount
 import java.time.DayOfWeek
@@ -56,7 +50,7 @@ fun SpendingByDayOfWeekCard(
     type: TransactionType
 ) {
     val accentColor = if (type == TransactionType.INCOME)
-        MaterialTheme.colorScheme.tertiary
+        LocalIncomeColor.current
     else
         MaterialTheme.colorScheme.error
 
@@ -74,15 +68,7 @@ fun SpendingByDayOfWeekCard(
     val maxVal = dayTotals.values.maxOrNull()?.takeIf { it > 0 } ?: return
     val peakDay = dayTotals.maxByOrNull { it.value }?.key
 
-    val animated = remember { Animatable(0f) }
     var expanded by remember { mutableStateOf(true) }
-
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            animated.snapTo(0f)
-            animated.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-        }
-    }
 
     GlassySurface(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -103,7 +89,7 @@ fun SpendingByDayOfWeekCard(
                     if (peakDay != null) {
                         val label = peakDay.name.lowercase()
                             .replaceFirstChar { it.uppercase() }
-                        Subtitles(
+                        AnalyticsSubtitle(
                             "Most active on ${label}s",
                             color = accentColor.copy(alpha = 0.8f)
                         )
@@ -124,9 +110,9 @@ fun SpendingByDayOfWeekCard(
                 }
             }
             AnimatedVisibility(
-                visible = !expanded,
-                enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(180))
+                visible = expanded,
+                enter = EnterTransition.None,
+                exit = ExitTransition.None
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
@@ -164,11 +150,6 @@ private fun DayBar(
     isPeak: Boolean,
     accentColor: Color
 ) {
-    val animated = remember { Animatable(0f) }
-    LaunchedEffect(fraction) {
-        animated.animateTo(fraction, tween(600, easing = FastOutSlowInEasing))
-    }
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -194,7 +175,7 @@ private fun DayBar(
                 modifier = Modifier
                     .width(22.dp)
                     .fillMaxWidth()
-                    .height((80 * animated.value).dp.coerceAtLeast(4.dp))
+                    .height((80 * fraction).dp.coerceAtLeast(4.dp))
                     .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                     .background(
                         if (isPeak) accentColor
@@ -207,7 +188,7 @@ private fun DayBar(
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             fontWeight = if (isPeak) FontWeight.Black else FontWeight.Normal,
             color = if (isPeak) accentColor
-            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

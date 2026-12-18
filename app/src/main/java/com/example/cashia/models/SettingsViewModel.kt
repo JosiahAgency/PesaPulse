@@ -36,16 +36,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val use24Hour = PesaTimeConfiguration.observe { PesaTimeConfiguration.use24HrsFormat }
         .stateIn(viewModelScope, SharingStarted.Eagerly, PesaTimeConfiguration.use24HrsFormat)
 
-//    val firstDayOfWeek = PesaTimeConfiguration.observe { PesaTimeConfiguration.firstDayOfWeek }
-//        .stateIn(viewModelScope, SharingStarted.Eagerly, PesaTimeConfiguration.firstDayOfWeek)
-//
-//    val isBiometricEnabled =
-//        PesaTimeConfiguration.observe { PesaTimeConfiguration.isBiometricEnabled }
-//            .stateIn(
-//                viewModelScope,
-//                SharingStarted.Eagerly,
-//                PesaTimeConfiguration.isBiometricEnabled
-//            )
+    val firstDayOfWeek = PesaTimeConfiguration.observe { PesaTimeConfiguration.firstDayOfWeek }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PesaTimeConfiguration.firstDayOfWeek)
+
+    val isBiometricEnabled =
+        PesaTimeConfiguration.observe { PesaTimeConfiguration.isBiometricEnabled }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                PesaTimeConfiguration.isBiometricEnabled
+            )
 
     val isDailyDigestEnabled =
         PesaTimeConfiguration.observe { PesaTimeConfiguration.isDailyDigestEnabled }
@@ -137,10 +137,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun syncDailyChain() {
+        if (NotificationScheduler.isDailyChainNeeded())
+            NotificationScheduler.scheduleDailyDigest(context, keepExisting = true)
+        else WorkManager.getInstance(context).cancelUniqueWork(DailyDigestWorker.WORK_NAME)
+    }
+
     fun setDailyDigestEnabled(enabled: Boolean) {
         PesaTimeConfiguration.saveDailyDigest(enabled)
-        if (enabled) NotificationScheduler.scheduleDailyDigest(context)
-        else WorkManager.getInstance(context).cancelUniqueWork(DailyDigestWorker.WORK_NAME)
+        syncDailyChain()
     }
 
     fun setMonthlySummaryEnabled(enabled: Boolean) {
@@ -164,16 +169,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateReminderTime(hour: Int, minute: Int) {
         PesaTimeConfiguration.saveReminderTime(hour, minute)
-        if (PesaTimeConfiguration.isDailyDigestEnabled) NotificationScheduler.scheduleDailyDigest(
-            context
-        )
-        if (PesaTimeConfiguration.isUpcomingReminderEnabled) NotificationScheduler.scheduleUpcomingReminders(
-            context
-        )
+        if (NotificationScheduler.isDailyChainNeeded())
+            NotificationScheduler.scheduleDailyDigest(context)
+        if (PesaTimeConfiguration.isUpcomingReminderEnabled)
+            NotificationScheduler.scheduleUpcomingReminders(context)
+        if (PesaTimeConfiguration.isMonthlyTargetReminderEnabled)
+            NotificationScheduler.scheduleMonthlyTargetReminder(context)
     }
 
     fun setLowBalanceAlertEnabled(enabled: Boolean) {
         PesaTimeConfiguration.saveLowBalanceAlert(enabled)
+        syncDailyChain()
     }
 
     fun setLowBalanceThreshold(amount: Double) {

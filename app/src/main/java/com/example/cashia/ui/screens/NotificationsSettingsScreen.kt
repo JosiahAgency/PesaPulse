@@ -1,6 +1,9 @@
 package com.example.cashia.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,9 +14,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,31 +31,30 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cashia.models.SettingsViewModel
 import com.example.cashia.ui.reusedElements.PesaDialog
 import com.example.cashia.ui.reusedElements.SectionCard
 import com.example.cashia.ui.theme.screenContentPadding
 import com.example.cashia.utility.BatteryOptimizationHelper
+import com.example.cashia.utility.NotificationHelper
+import com.example.cashia.utility.NotificationScheduler
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-/**
- * One home for every reminder/alert Cashia can send. Split out of [SettingsScreen] so the
- * growing list of notification types (digest, monthly summary, upcoming/overdue payments,
- * low balance, monthly target) doesn't overwhelm the main Settings screen.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class NotificationDialog { Time, Days, Threshold, Targets }
+
 @Composable
 fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
     val is24Hour by settingsViewModel.use24Hour.collectAsStateWithLifecycle()
@@ -67,193 +69,134 @@ fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
     val monthlySavingsGoal by settingsViewModel.monthlySavingsGoal.collectAsStateWithLifecycle()
     val reminderTime by settingsViewModel.reminderTime.collectAsStateWithLifecycle()
 
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showDaysDialog by remember { mutableStateOf(false) }
-    var showThresholdDialog by remember { mutableStateOf(false) }
-    var showTargetsDialog by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<NotificationDialog?>(null) }
+    val dismiss = { dialog = null }
 
     val context = LocalContext.current
     var isBatteryUnrestricted by remember {
         mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
     }
-    // Re-check whenever the screen resumes: the user may have just come back from the
-    // system battery-optimization dialog/settings, so the banner should clear immediately.
+    var notificationsEnabled by remember {
+        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    // Re-check on resume: the user may have just come back from system settings,
+    // so the warning banners should clear immediately.
     val lifecycleOwner = LocalLifecycleOwner.current
-    val currentContext by rememberUpdatedState(context)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 isBatteryUnrestricted =
-                    BatteryOptimizationHelper.isIgnoringBatteryOptimizations(currentContext)
+                    BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                notificationsEnabled =
+                    NotificationManagerCompat.from(context).areNotificationsEnabled()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val reminderTimeText = remember(
-        reminderTime, is24Hour
-    ) {
-        val pattern = if (is24Hour) "HH:mm" else "hh:mm a"
-        LocalTime.of(reminderTime.first, reminderTime.second)
-            .format(DateTimeFormatter.ofPattern(pattern))
-    }
-
-    if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(
-            initialHour = reminderTime.first,
-            initialMinute = reminderTime.second,
-            is24Hour = is24Hour
+    val reminderTimeText = remember(reminderTime, is24Hour) {
+        val fmt = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "hh:mm a")
+        val digest = LocalTime.of(reminderTime.first, reminderTime.second)
+        val upcoming = LocalTime.of(
+            NotificationScheduler.upcomingReminderHour(reminderTime.first), reminderTime.second
         )
-        PesaDialog(onDismissRequest = { showTimePicker = false }) {
-            TimePicker(state = timePickerState)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
-                TextButton(onClick = {
-                    settingsViewModel.updateReminderTime(
-                        timePickerState.hour, timePickerState.minute
-                    )
-                    showTimePicker = false
-                }) { Text("Confirm") }
-            }
-        }
+        "Digest ${digest.format(fmt)} · due reminders ${upcoming.format(fmt)}"
     }
 
-    if (showDaysDialog) {
-        var text by remember { mutableStateOf(upcomingReminderDays.toString()) }
-        PesaDialog(
-            onDismissRequest = { showDaysDialog = false }, modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                "Remind Me Before",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "How many days ahead of a due date should upcoming reminders start?",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.filter(Char::isDigit) },
-                label = { Text("Days before") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showDaysDialog = false }) { Text("Cancel") }
-                TextButton(onClick = {
-                    text.toIntOrNull()
-                        ?.let { settingsViewModel.setUpcomingReminderDays(it.coerceIn(0, 30)) }
-                    showDaysDialog = false
-                }) { Text("Save") }
+    // ── Dialogs ────────────────────────────────────────────────────────────
+    when (dialog) {
+        NotificationDialog.Time -> ReminderTimeDialog(
+            hour = reminderTime.first,
+            minute = reminderTime.second,
+            is24Hour = is24Hour,
+            onDismiss = dismiss,
+            onConfirm = { h, m ->
+                settingsViewModel.updateReminderTime(h, m)
+                dismiss()
             }
-        }
+        )
+
+        NotificationDialog.Days -> NumberInputDialog(
+            title = "Remind Me Before",
+            message = "How many days ahead of a due date should upcoming reminders start?",
+            label = "Days before",
+            initial = upcomingReminderDays.toString(),
+            onDismiss = dismiss,
+            onSave = { text ->
+                text.toIntOrNull()
+                    ?.let { settingsViewModel.setUpcomingReminderDays(it.coerceIn(0, 30)) }
+                dismiss()
+            }
+        )
+
+        NotificationDialog.Threshold -> NumberInputDialog(
+            title = "Low Balance Threshold",
+            message = "Get alerted when your M-Pesa balance drops to or below this amount.",
+            label = "KSh",
+            initial = lowBalanceThreshold.toLong().toString(),
+            onDismiss = dismiss,
+            onSave = { text ->
+                text.toDoubleOrNull()?.let { settingsViewModel.setLowBalanceThreshold(it) }
+                dismiss()
+            }
+        )
+
+        NotificationDialog.Targets -> TargetsDialog(
+            cap = monthlySpendingCap,
+            goal = monthlySavingsGoal,
+            onDismiss = dismiss,
+            onSave = { cap, goal ->
+                settingsViewModel.setMonthlyTargets(cap, goal)
+                dismiss()
+            }
+        )
+
+        null -> Unit
     }
 
-    if (showThresholdDialog) {
-        var text by remember { mutableStateOf(lowBalanceThreshold.toInt().toString()) }
-        PesaDialog(
-            onDismissRequest = { showThresholdDialog = false }, modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                "Low Balance Threshold",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Get alerted when your M-Pesa balance drops to or below this amount.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it.filter(Char::isDigit) },
-                label = { Text("KSh") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showThresholdDialog = false }) { Text("Cancel") }
-                TextButton(onClick = {
-                    text.toDoubleOrNull()?.let { settingsViewModel.setLowBalanceThreshold(it) }
-                    showThresholdDialog = false
-                }) { Text("Save") }
-            }
-        }
-    }
-
-    if (showTargetsDialog) {
-        var capText by remember { mutableStateOf(monthlySpendingCap?.toString() ?: "") }
-        var goalText by remember { mutableStateOf(monthlySavingsGoal?.toString() ?: "") }
-        PesaDialog(
-            onDismissRequest = { showTargetsDialog = false }, modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                "Monthly Target - ${java.time.YearMonth.now()}",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Shared with Home and Insights for this month. Leave a field blank to clear it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = capText,
-                onValueChange = { capText = it },
-                label = { Text("Spending cap (KSh)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = goalText,
-                onValueChange = { goalText = it },
-                label = { Text("Savings goal (KSh)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showTargetsDialog = false }) { Text("Cancel") }
-                TextButton(onClick = {
-                    settingsViewModel.setMonthlyTargets(
-                        capText.toDoubleOrNull(), goalText.toDoubleOrNull()
-                    )
-                    showTargetsDialog = false
-                }, enabled = listOf(capText, goalText).all { text ->
-                    text.isBlank() || text.toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true
-                }) { Text("Save") }
-            }
-        }
-    }
+    // ── Content ────────────────────────────────────────────────────────────
+    val showWarnings =
+        !notificationsEnabled || (BatteryOptimizationHelper.isSupported && !isBatteryUnrestricted)
+    val anyScheduledReminder = isDailyDigestOn || isUpcomingReminderOn
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        item {
-            if (BatteryOptimizationHelper.isSupported && !isBatteryUnrestricted) {
-                SectionCard("Reliability") {
-                    SettingsActionItem(
-                        label = "Fix Missed Reminders",
-                        subtitle = "Battery optimization is ON for Cashia — this is the #1 reason " + "reminders arrive late or not at all. Tap to allow background delivery.",
-                        icon = Icons.Rounded.BatteryAlert,
-                        onClick = {
-                            BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(
-                                context
-                            )
-                        },
-                        isExpanded = false
-                    )
+        // Only add the item when there is something to show, otherwise the empty
+        // item still contributes a 24dp gap.
+        if (showWarnings) item {
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (!notificationsEnabled) {
+                    SectionCard("Notifications are off") {
+                        SettingsActionItem(
+                            label = "Turn On Notifications",
+                            subtitle = "Android is blocking Cashia's notifications, so none of the reminders below can be delivered.",
+                            icon = Icons.Rounded.NotificationsOff,
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            }
+                        )
+                    }
+                }
+                if (BatteryOptimizationHelper.isSupported && !isBatteryUnrestricted) {
+                    SectionCard("Reliability") {
+                        SettingsActionItem(
+                            label = "Fix Missed Reminders",
+                            subtitle = "Battery optimization is ON for Cashia — this is the #1 reason reminders arrive late or not at all. Tap to allow background delivery.",
+                            icon = Icons.Rounded.BatteryAlert,
+                            onClick = {
+                                BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(
+                                    context
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -267,13 +210,6 @@ fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
                     checked = isDailyDigestOn,
                     onCheckedChange = settingsViewModel::setDailyDigestEnabled
                 )
-                SettingsActionItem(
-                    label = "Reminder Time",
-                    subtitle = "Currently set for $reminderTimeText",
-                    icon = Icons.Rounded.Schedule,
-                    onClick = { showTimePicker = true },
-                    isExpanded = false
-                )
                 SettingsToggleItem(
                     label = "Monthly Summary",
                     subtitle = "Report for the month that just ended.",
@@ -281,31 +217,12 @@ fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
                     checked = isMonthlySummaryOn,
                     onCheckedChange = settingsViewModel::setMonthlySummaryEnabled
                 )
-            }
-        }
-
-        item {
-            SectionCard("Upcoming & Overdue Payments") {
-                SettingsToggleItem(
-                    label = "Upcoming Payment Reminders",
-                    subtitle = "Alerts as a scheduled bill or income nears its due date.",
-                    icon = Icons.Rounded.Schedule,
-                    checked = isUpcomingReminderOn,
-                    onCheckedChange = settingsViewModel::setUpcomingReminderEnabled
-                )
                 SettingsActionItem(
-                    label = "Remind Me Before",
-                    subtitle = "$upcomingReminderDays day(s) ahead of the due date",
+                    label = "Reminder Time",
+                    subtitle = reminderTimeText,
                     icon = Icons.Rounded.Schedule,
-                    onClick = { showDaysDialog = true },
-                    isExpanded = false
-                )
-                SettingsActionItem(
-                    label = "Overdue Escalation",
-                    subtitle = "Once something is overdue, you're re-alerted every 7 days until it's resolved.",
-                    icon = Icons.Rounded.EventBusy,
-                    onClick = {},
-                    isExpanded = false
+                    onClick = { dialog = NotificationDialog.Time },
+                    enabled = anyScheduledReminder
                 )
             }
         }
@@ -321,10 +238,10 @@ fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
                 )
                 SettingsActionItem(
                     label = "Alert Threshold",
-                    subtitle = "KSh ${lowBalanceThreshold.toInt()}",
+                    subtitle = NotificationHelper.ksh(lowBalanceThreshold),
                     icon = Icons.Rounded.AccountBalanceWallet,
-                    onClick = { showThresholdDialog = true },
-                    isExpanded = false
+                    onClick = { dialog = NotificationDialog.Threshold },
+                    enabled = isLowBalanceOn
                 )
             }
         }
@@ -338,21 +255,149 @@ fun NotificationsSettingsScreen(settingsViewModel: SettingsViewModel) {
                     checked = isTargetReminderOn,
                     onCheckedChange = settingsViewModel::setMonthlyTargetReminderEnabled
                 )
+                // Targets are shared with Home/Insights, so this row stays enabled
+                // even when the reminder toggle is off.
                 SettingsActionItem(
                     label = "Spending Cap & Savings Goal",
-                    subtitle = when {
-                        monthlySpendingCap == null && monthlySavingsGoal == null -> "Not set yet"
-                        else -> buildString {
-                            monthlySpendingCap?.let { append("Cap KSh ${it.toInt()}") }
-                            if (monthlySpendingCap != null && monthlySavingsGoal != null) append(" · ")
-                            monthlySavingsGoal?.let { append("Goal KSh ${it.toInt()}") }
-                        }
-                    },
+                    subtitle = targetsSummary(monthlySpendingCap, monthlySavingsGoal),
                     icon = Icons.Rounded.Savings,
-                    onClick = { showTargetsDialog = true },
-                    isExpanded = false
+                    onClick = { dialog = NotificationDialog.Targets }
                 )
             }
         }
     }
 }
+
+private fun targetsSummary(cap: Double?, goal: Double?): String = when {
+    cap == null && goal == null -> "Not set yet"
+    else -> listOfNotNull(
+        cap?.let { "Cap ${NotificationHelper.ksh(it)}" },
+        goal?.let { "Goal ${NotificationHelper.ksh(it)}" },
+    ).joinToString(" · ")
+}
+
+// ── Dialog building blocks ─────────────────────────────────────────────────
+
+@Composable
+private fun DialogHeader(title: String, message: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        message,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun DialogActions(
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+    confirmLabel: String = "Save",
+    confirmEnabled: Boolean = true,
+) {
+    Spacer(Modifier.height(12.dp))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onConfirm, enabled = confirmEnabled) { Text(confirmLabel) }
+    }
+}
+
+/** Digits-only input (days, KSh threshold). Save is disabled while the field is empty. */
+@Composable
+private fun NumberInputDialog(
+    title: String,
+    message: String,
+    label: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    PesaDialog(onDismissRequest = onDismiss, modifier = Modifier.fillMaxWidth()) {
+        DialogHeader(title, message)
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.filter(Char::isDigit) },
+            label = { Text(label) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
+        )
+        DialogActions(
+            onCancel = onDismiss,
+            onConfirm = { onSave(text) },
+            confirmEnabled = text.isNotBlank()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderTimeDialog(
+    hour: Int,
+    minute: Int,
+    is24Hour: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, Int) -> Unit,
+) {
+    val state =
+        rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = is24Hour)
+    PesaDialog(onDismissRequest = onDismiss) {
+        TimePicker(state = state)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text("Confirm") }
+        }
+    }
+}
+
+/** Blank field = "clear this target" (null), which the ViewModel and dialog copy rely on. */
+@Composable
+private fun TargetsDialog(
+    cap: Double?,
+    goal: Double?,
+    onDismiss: () -> Unit,
+    onSave: (Double?, Double?) -> Unit,
+) {
+    var capText by remember { mutableStateOf(cap.toInputText()) }
+    var goalText by remember { mutableStateOf(goal.toInputText()) }
+    val valid = capText.isValidTarget() && goalText.isValidTarget()
+    val month = YearMonth.now().format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+
+    PesaDialog(onDismissRequest = onDismiss, modifier = Modifier.fillMaxWidth()) {
+        DialogHeader(
+            title = "Monthly Target - $month",
+            message = "Shared with Home and Insights for this month. Leave a field blank to clear it."
+        )
+        OutlinedTextField(
+            value = capText,
+            onValueChange = { capText = it },
+            label = { Text("Spending cap (KSh)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = goalText,
+            onValueChange = { goalText = it },
+            label = { Text("Savings goal (KSh)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true
+        )
+        DialogActions(
+            onCancel = onDismiss,
+            onConfirm = { onSave(capText.toDoubleOrNull(), goalText.toDoubleOrNull()) },
+            confirmEnabled = valid
+        )
+    }
+}
+
+private fun Double?.toInputText(): String =
+    this?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""
+
+private fun String.isValidTarget(): Boolean =
+    isBlank() || toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true

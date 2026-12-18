@@ -32,14 +32,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +50,7 @@ import com.example.cashia.ui.reusedElements.SectionLabel
 import com.example.cashia.ui.reusedElements.Subtitles
 import com.example.cashia.utility.PesaActions
 import com.example.cashia.utility.PesaTimeConfiguration
+import kotlinx.coroutines.launch
 
 @Composable
 fun TransactionDetailDialog(
@@ -62,13 +63,10 @@ fun TransactionDetailDialog(
     val isExpense = tx.type == "expense"
     val colorScheme = MaterialTheme.colorScheme
 
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // [OPT] Fixed AnimatedVisibility(visible = true) anti-pattern — same issue as
-    //        UnmatchedSmsModal. The enter animation was silently skipped because Compose
-    //        only animates false→true transitions; starting at true means it renders
-    //        immediately with no animation. LaunchedEffect triggers on the next frame.
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
@@ -164,13 +162,15 @@ fun TransactionDetailDialog(
                                 icon = Icons.Rounded.ContentCopy,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                PesaActions.copyToClipboard(
-                                    context,
-                                    clipboard,
-                                    hapticFeedback,
-                                    "Reference",
-                                    reference
-                                )
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context,
+                                        clipboard,
+                                        hapticFeedback,
+                                        "Reference",
+                                        reference
+                                    )
+                                }
                             }
                         }
 
@@ -180,7 +180,15 @@ fun TransactionDetailDialog(
                                 icon = Icons.Rounded.Phone,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                clipboard.setText(AnnotatedString(phone))
+                                scope.launch {
+                                    PesaActions.copyToClipboard(
+                                        context,
+                                        clipboard,
+                                        hapticFeedback,
+                                        "Phone",
+                                        phone
+                                    )
+                                }
                             }
                         }
                     }

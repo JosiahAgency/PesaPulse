@@ -27,15 +27,17 @@ object BalanceAlertService {
         // Avoid re-notifying on every single sync while the balance stays low; once per day is enough.
         val today = LocalDate.now().toString()
         if (PesaTimeConfiguration.lastLowBalanceAlertDate == today) return
-        PesaTimeConfiguration.lastLowBalanceAlertDate = today
 
-        NotificationHelper.post(
+        val posted = NotificationHelper.post(
             context,
             id = ID,
             channelId = NotificationHelper.CH_LOW_BALANCE,
             title = "⚠️ Low Balance",
             body = "Your M-Pesa balance is ${NotificationHelper.ksh(balance)}, at or below your " +
-                "${NotificationHelper.ksh(threshold)} alert threshold."
+                    "${NotificationHelper.ksh(threshold)} alert threshold.",
+            deepLinkRoute = "dashboard"
         )
+
+        if (posted) PesaTimeConfiguration.lastLowBalanceAlertDate = today
     }
 }
